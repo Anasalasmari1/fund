@@ -134,7 +134,8 @@ main>section{padding-block:26px 48px}
 .lnk{display:flex;align-items:center;margin-top:4px;min-height:32px;padding:2px 12px;font-size:13px;font-weight:600;border-radius:16px;border:1px solid var(--acc);color:var(--accT);background:transparent;white-space:nowrap}
 .lnk:hover{background:var(--soft)}
 .late{margin-top:16px;display:grid;gap:12px}.ly{display:grid;grid-template-columns:60px minmax(0,1fr);gap:10px;align-items:start}.ly>b{font-size:17px;padding-top:6px}
-.lm{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:4px 14px;border-radius:18px;background:var(--soft);color:var(--accT);border:1px solid var(--acc);font-size:15px;font-weight:600}.lm small{font-weight:500}
+.lm{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:4px 14px;border-radius:20px;background:var(--soft);color:var(--accT);border:1px solid var(--acc);font-size:15px;font-weight:600;cursor:pointer}.lm small{font-weight:500}.lm:hover{background:var(--acc);color:#fff}
+.c.flash{animation:flash .65s ease-in-out 4;box-shadow:0 0 0 3px var(--acc)}@keyframes flash{50%{box-shadow:0 0 0 7px var(--acc)}}
 .empty{padding:40px 20px;text-align:center}.empty p{color:var(--mute);margin:8px 0 18px}
 .dlb{margin:0 0 10px}.dls{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
 .mine{margin:16px 0 22px;max-width:520px}
@@ -146,7 +147,6 @@ main>section{padding-block:26px 48px}
   </div>
   <div id="mine" class="mine" data-for="member"></div>
   <p class="hint edit">اضغط على خانة «لم يدفع» أو خانة فارغة، وأكّد بـ«نعم» لتسجيل الدفعة بالمبلغ الشهري، واضغط على خانة مدفوعة لتعديل مبلغها أو حذفها. في آخر الجدول تلقى المتأخر في هذي السنة بأشهره، وإجمالي المتأخرات. اضغط على عدد الأشهر تحت الإجمالي تشوف كل الأشهر والسنوات.</p>
-  <button id="dl-grid" class="dlb" data-for="staff" hidden>تنزيل جدول سنة <span class="yl"></span> إكسل</button>
   <div class="scroll"><table id="grid" class="grid"></table></div>
   <div id="g-empty" class="empty card" hidden></div>
 </section>
@@ -266,6 +266,7 @@ main>section{padding-block:26px 48px}
 .set{max-width:640px;margin-top:18px}.set p{color:var(--mute);font-size:14px;margin:4px 0 0}
 .set fieldset{border:0;border-top:1px solid var(--line);margin:22px 0 0;padding:14px 0 0}.set legend{font-weight:700;font-size:17px;padding:0}
 .set button.pri{margin-top:22px}
+.perm{font-size:14px;min-width:520px}.perm tbody th{text-align:start;font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}.perm td{font-size:14px}
 #users-card .head button.pri{margin-top:0}
 </style>
 <section id="t-set" hidden>
@@ -291,6 +292,25 @@ main>section{padding-block:26px 48px}
     </fieldset>
     <button class="pri" id="s-save">حفظ الإعدادات</button>
   </form>
+  <div class="card set" data-for="staff">
+    <h3>الأدوار والصلاحيات</h3>
+    <p>هذا اللي يقدر يسويه كل دور في الموقع.</p>
+    <div class="scroll" style="margin-top:10px"><table class="list perm">
+      <thead><tr><th></th><th>المبرمج التقني</th><th>مدير الصندوق</th><th>العضو</th></tr></thead>
+      <tbody>
+        <tr><th>الدخول</th><td>الإيميل أو الجوال + كلمة السر</td><td>الجوال أو الإيميل + كلمة السر</td><td>رقم الجوال بس</td></tr>
+        <tr><th>نسيت كلمة السر</th><td>رمز على الإيميل</td><td>رمز على الإيميل</td><td>ما يحتاج</td></tr>
+        <tr><th>الأرقام اللي فوق</th><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th>جدول الدفعات</th><td>كل الأعضاء + تعديل</td><td>كل الأعضاء + تعديل</td><td>صفه هو بس، عرض</td></tr>
+        <tr><th>الأعضاء وأرقام جوالاتهم</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>✗</td></tr>
+        <tr><th>الإيرادات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>المجاميع بس</td></tr>
+        <tr><th>المصروفات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>عرض</td></tr>
+        <tr><th>كشف الحساب</th><td>✓</td><td>✓</td><td>✗</td></tr>
+        <tr><th>التقارير وتصدير الإكسل</th><td>✓</td><td>✓</td><td>✗</td></tr>
+        <tr><th>إعدادات الصندوق</th><td>✓</td><td>✓</td><td>✗</td></tr>
+        <tr><th>إضافة المستخدمين وحذفهم</th><td>✓</td><td>✗</td><td>✗</td></tr>
+      </tbody></table></div>
+  </div>
   <div class="card set" id="users-card" data-for="dev">
     <div class="head"><h3>المستخدمون</h3><button type="button" id="add-user" class="pri">+ إضافة مستخدم</button></div>
     <p>مدير الصندوق والمبرمج يدخلون بالجوال أو الإيميل وكلمة السر. الإيميل مطلوب، لأن رمز استعادة كلمة السر يوصل عليه. هذا القسم يظهر لك بس.</p>
@@ -390,9 +410,17 @@ const lateBtn=(m,n)=>`<button type="button" class="lnk" data-late="${esc(m.id)}"
 function lateDlg(m){
   const L=lateList(m),by={},tot=L.reduce((s,x)=>s+x.a,0);for(const x of L)(by[x.ym.slice(0,4)]=by[x.ym.slice(0,4)]||[]).push(x);
   openDlg(`<h3>${esc(m.name)}</h3><p class="mute" style="margin:0">إجمالي المتأخرات <b class="hot">${R(tot)}</b> (${mCount(L.length)}) حتى نهاية ${ymL(LAST)}</p>
-  <div class="late">${L.length?Object.keys(by).sort().map(y=>`<div class="ly"><b>${Y(+y)}</b><div class="chips">${by[y].map(x=>`<span class="lm">${MN[+x.ym.slice(5)-1]}${x.part?` <small>(باقي ${N(x.a)})</small>`:''}</span>`).join('')}</div></div>`).join(''):'<p class="mute">ما عليه متأخرات.</p>'}</div>
+  <div class="late">${L.length?Object.keys(by).sort().map(y=>`<div class="ly"><b>${Y(+y)}</b><div class="chips">${by[y].map(x=>`<button type="button" class="lm" data-go="${x.ym}" data-gm="${esc(m.id)}" aria-label="افتح ${ymL(x.ym)} في جدول الدفعات">${MN[+x.ym.slice(5)-1]}${x.part?` <small>(باقي ${N(x.a)})</small>`:''}</button>`).join('')}</div></div>`).join(''):'<p class="mute">ما عليه متأخرات.</p>'}</div>
+  ${L.length?'<p class="mute" style="font-size:13px;margin:12px 0 0">اضغط على أي شهر يوديك له في جدول الدفعات.</p>':''}
   <div class="acts"><button data-a="close">إغلاق</button></div>`,()=>{});
 }
+function goMonth(mid,ym){
+  closeDlg();const y=+ym.slice(0,4);S.year=y;S.scrolled=y;show('grid');render();
+  const c=document.querySelector(`#grid button[data-m="${CSS.escape(mid)}"][data-ym="${ym}"]`);if(!c)return;
+  c.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');
+  setTimeout(()=>{c.classList.remove('flash');c.focus({preventScroll:true})},2600);
+}
+$('dlg-body').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.stopPropagation();goMonth(b.dataset.gm,b.dataset.go)}},true);
 const arrMonths=(x,full)=>x.m.map(ym=>full?ymL(ym):MN[+ym.slice(5)-1]).join('، ');
 const arrCell=(x,full)=>x.a?`<td class="arr"><b class="hot">${N(x.a)}</b><small>${arrMonths(x,full)}</small></td>`:'<td class="arr"><span class="mute">—</span></td>';
 function balance(){let b=+S.set.opening||0;for(const p of S.pay.values())b+=+p.amount||0;for(const v of S.mov.values())b+=(v.kind==='in'?1:-1)*(+v.amount||0);return b}
@@ -431,9 +459,8 @@ function renderTop(){
 /* ---------- grid ---------- */
 function renderGrid(){
   const y=S.year,ms=Array.from({length:12},(_,i)=>`${y}-${pad(i+1)}`),g=$('grid'),em=$('g-empty');
-  if(!S.seen.mem||!S.seen.pay){$('dl-grid').hidden=true;g.innerHTML='';em.hidden=false;em.innerHTML='<p>جارٍ تحميل بيانات الصندوق…</p>';return}
+  if(!S.seen.mem||!S.seen.pay){g.innerHTML='';em.hidden=false;em.innerHTML='<p>جارٍ تحميل بيانات الصندوق…</p>';return}
   const list=mems().filter(m=>((m.start||CUR)<=`${y}-12`&&(!m.end||m.end>=`${y}-01`))||ms.some(ym=>P(m.id,ym)));
-  $('dl-grid').hidden=VO()||!list.length;
   if(!list.length){g.innerHTML='';em.hidden=false;
     em.innerHTML=VO()?`<p>ما عندك اشتراك في سنة ${Y(y)}.</p>`:S.mem.size?`<p>لا يوجد أعضاء مشتركون في سنة ${Y(y)}.</p>`:
       `<h3>ابدأ بإضافة أفراد الأسرة</h3><p>اكتب أسماءهم مرة واحدة، وبعدها سجّل دفعة كل واحد بضغطة على شهره.</p><button class="pri" id="go-mem">إضافة الأعضاء</button>`;
@@ -820,7 +847,6 @@ function exportRep(id,o){const R0=repById(id),rep=buildRep(R0,o);return xlsx(rep
 $('rep-xl').addEventListener('click',()=>exportRep(S.rep));
 $('rep-all').addEventListener('click',()=>{const y=S.year;
   xlsx(`تقارير الصندوق ${Y(y)}`,['sum','month','pay','late','members','exp','expg','inc','led'].map(id=>{const R0=repById(id);return sheetOf(R0,R0.build({y,all:false,mid:''}))}))});
-$('dl-grid').addEventListener('click',()=>exportRep('pay',{y:S.year}));
 $('dl-led-y').addEventListener('click',()=>exportRep('led',{y:S.year,all:false}));
 $('dl-led-all').addEventListener('click',()=>exportRep('led',{all:true}));
 

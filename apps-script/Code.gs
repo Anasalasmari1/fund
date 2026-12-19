@@ -1,6 +1,6 @@
 /**
  * صندوق ملتقى الأقارب — الجسر بين الموقع وجدول Google Sheets.
- * الإصدار ٤: الأدوار وتسجيل الدخول، وتقارير الأعضاء، والإعدادات للمبرمج فقط، والعهد.
+ * الإصدار ٤: الأدوار وتسجيل الدخول، وتقارير الأعضاء والإعدادات للمبرمج فقط، والعهد مع رابط لتسجيل مصروفاتها واعتمادها.
  *
  * بعد لصق هذا الكود:
  *   ١. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 4;
+const VERSION = 5;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -33,8 +33,13 @@ const TABLES = {
   },
   custody: {
     sheet: 'العهد',
-    cols: ['id', 'member', 'name', 'phone', 'amount', 'purpose', 'date', 'status', 'spent', 'returned', 'closed', 'move', 'created'],
-    head: ['المعرّف', 'معرّف العضو', 'الاسم', 'الجوال', 'المبلغ', 'الغرض', 'تاريخ الاستلام', 'الحالة', 'المصروف', 'المُعاد', 'تاريخ التسوية', 'معرّف المصروف', 'وقت التسجيل']
+    cols: ['id', 'member', 'name', 'phone', 'amount', 'purpose', 'date', 'status', 'spent', 'returned', 'closed', 'move', 'created', 'key', 'by'],
+    head: ['المعرّف', 'معرّف العضو', 'الاسم', 'الجوال', 'المبلغ', 'الغرض', 'تاريخ الاستلام', 'الحالة', 'المصروف', 'المُعاد', 'تاريخ التسوية', 'معرّف المصروف', 'وقت التسجيل', 'رمز الرابط', 'أنشأها']
+  },
+  cusItems: {
+    sheet: 'مصروفات العهد',
+    cols: ['id', 'custody', 'amount', 'desc', 'date', 'status', 'group', 'reason', 'move', 'note', 'created', 'decided'],
+    head: ['المعرّف', 'معرّف العهدة', 'المبلغ', 'البيان', 'التاريخ', 'الحالة', 'المجموعة', 'السبب', 'معرّف المصروف', 'ملاحظة', 'وقت التسجيل', 'وقت القرار']
   },
   users: {
     sheet: 'المستخدمون',
@@ -47,20 +52,20 @@ const SETTINGS = {
   keys: ['name', 'def', 'opening', 'openDate', 'bank', 'bankDate'],
   labels: ['اسم الصندوق', 'المبلغ الشهري المعتاد', 'الرصيد الافتتاحي', 'تاريخ الرصيد الافتتاحي', 'رصيد البنك', 'تاريخ رصيد البنك']
 };
-const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank', 'spent', 'returned'];
+const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank', 'spent', 'returned', 'decided'];
 const MONTH_COLS = ['start', 'end', 'month'];
 const DATE_COLS = ['date', 'openDate', 'bankDate', 'closed'];
 const KIND_TO_SHEET = { in: 'دخل', out: 'خرج' };
 const KIND_FROM_SHEET = { 'دخل': 'in', 'خرج': 'out', in: 'in', out: 'out' };
-const STATUS_TO_SHEET = { open: 'مفتوحة', closed: 'مسوّاة' };
-const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'مسوّاة': 'closed', 'مسواة': 'closed', open: 'open', closed: 'closed' };
+const STATUS_TO_SHEET = { open: 'مفتوحة', closed: 'مسوّاة', pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
+const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'مسوّاة': 'closed', 'مسواة': 'closed', 'بانتظار الاعتماد': 'pending', 'معتمد': 'approved', 'مرفوض': 'rejected' };
 const ROLE_TO_SHEET = { dev: 'مبرمج تقني', manager: 'مدير الصندوق' };
 const ROLE_FROM_SHEET = { 'مبرمج تقني': 'dev', 'المبرمج التقني': 'dev', 'مدير الصندوق': 'manager', dev: 'dev', manager: 'manager' };
 
 /* ---------- تشغيل لأول مرة ---------- */
 
 function setup() {
-  ['members', 'payments', 'moves', 'custody', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
+  ['members', 'payments', 'moves', 'custody', 'cusItems', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
   secret_();
   ensureDev_();
   MailApp.getRemainingDailyQuota();
@@ -86,6 +91,9 @@ function doPost(e) {
       case 'login': return out_(login_(req));
       case 'forgot': return out_(forgot_(req));
       case 'reset': return out_(reset_(req));
+      case 'cus_get': return out_(cusView_(cusAuth_(req)));
+      case 'cus_add': return out_(withLock_(function () { return cusAdd_(req); }));
+      case 'cus_del': return out_(withLock_(function () { return cusDel_(req); }));
     }
     const who = auth_(req.token);
     if (!who) return out_({ ok: false, code: 'auth' });
@@ -277,11 +285,13 @@ function withLock_(fn) {
 
 function data_(who) {
   const set = readSettings_(), mem = readTable_('members'), pay = readTable_('payments'), mov = readTable_('moves');
-  const me = { role: who.role, name: who.name, id: who.id }, cus = readTable_('custody');
+  const me = { role: who.role, name: who.name, id: who.id }, cus = readTable_('custody'), items = readTable_('cusItems');
   if (who.role === 'member') {
+    const own = cus.filter(function (c) { return c.member === who.id; }), ids = own.map(function (c) { return c.id; });
     return {
       ok: true, v: VERSION, at: Date.now(), me: me,
-      cus: cus.filter(function (c) { return c.member === who.id; }),
+      cus: own,
+      items: items.filter(function (i) { return ids.indexOf(i.custody) >= 0; }),
       set: { name: set.name || '' },
       mem: mem.filter(function (m) { return m.id === who.id; }),
       pay: pay.filter(function (p) { return p.member === who.id; }),
@@ -291,7 +301,7 @@ function data_(who) {
       agg: agg_(set, mem, pay, mov)
     };
   }
-  const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov, cus: cus };
+  const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov, cus: cus, items: items };
   if (who.role === 'dev') {
     o.users = readTable_('users').map(function (u) {
       return { id: u.id, role: u.role, name: u.name, phone: u.phone, email: u.email, created: u.created };
@@ -368,6 +378,56 @@ function pad_(n) { return (n < 10 ? '0' : '') + n; }
 function nextYM_(ym) { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return y + '-' + pad_(m); }
 function prevYM_(ym) { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + '-' + pad_(m); }
 
+/* ---------- رابط العهدة: صاحب العهدة يسجّل مصروفاته بدون حساب ---------- */
+
+function cusAuth_(req) {
+  const id = String(req.c || ''), k = String(req.k || '');
+  const c = id && k ? readTable_('custody').filter(function (x) { return x.id === id; })[0] : null;
+  if (!c || !c.key || c.key !== k) { Utilities.sleep(700); fail_('bad_link'); }
+  return c;
+}
+
+function cusView_(c) {
+  const items = readTable_('cusItems').filter(function (i) { return i.custody === c.id; });
+  const u = c.by ? readTable_('users').filter(function (x) { return x.id === c.by; })[0] : null;
+  return {
+    ok: true, v: VERSION, fund: readSettings_().name || '',
+    cus: { id: c.id, name: c.name, amount: c.amount, purpose: c.purpose, date: c.date, status: c.status, spent: c.spent, returned: c.returned, closed: c.closed },
+    items: items.map(function (i) { return { id: i.id, amount: i.amount, desc: i.desc, date: i.date, status: i.status, note: i.note, created: i.created }; }),
+    by: u ? { name: u.name, phone: u.phone, role: u.role } : null
+  };
+}
+
+function cusAdd_(req) {
+  const c = cusAuth_(req);
+  if (c.status === 'closed') fail_('closed');
+  const it = req.item || {}, amount = Math.round((+it.amount || 0) * 100) / 100, desc = String(it.desc || '').trim().slice(0, 120);
+  if (!(amount > 0) || amount > 1e7) fail_('bad_request');
+  if (!desc) fail_('need_desc');
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || '')) ? String(it.date) : Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  const mine = readTable_('cusItems').filter(function (i) { return i.custody === c.id; });
+  let doc;
+  if (it.id) {
+    doc = mine.filter(function (i) { return i.id === String(it.id); })[0];
+    if (!doc || doc.status !== 'pending') fail_('locked');
+  } else {
+    if (mine.length >= 300) fail_('too_many');
+    doc = { id: 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), custody: c.id, status: 'pending', group: '', reason: '', move: '', note: '', created: Date.now(), decided: null };
+  }
+  doc.amount = amount; doc.desc = desc; doc.date = date;
+  upsert_('cusItems', doc);
+  return cusView_(c);
+}
+
+function cusDel_(req) {
+  const c = cusAuth_(req);
+  if (c.status === 'closed') fail_('closed');
+  const doc = readTable_('cusItems').filter(function (i) { return i.custody === c.id && i.id === String(req.id || ''); })[0];
+  if (!doc || doc.status !== 'pending') fail_('locked');
+  remove_('cusItems', doc.id);
+  return cusView_(c);
+}
+
 /* ---------- التعديلات (المدير والمبرمج) ---------- */
 
 function applyOp_(op, who) {
@@ -442,7 +502,7 @@ function fromCell_(col, v) {
   if (NUMBER_COLS.indexOf(col) >= 0) return v === '' || v === null ? null : Number(v);
   if (col === 'kind') return KIND_FROM_SHEET[String(v).trim()] || 'out';
   if (col === 'role') return ROLE_FROM_SHEET[String(v).trim()] || 'manager';
-  if (col === 'status') return STATUS_FROM_SHEET[String(v).trim()] || 'open';
+  if (col === 'status') return STATUS_FROM_SHEET[String(v).trim()] || String(v).trim();
   if (col === 'phone') return phone_(v);
   if ((col === 'end' || col === 'member') && (v === '' || v === null)) return null;
   return v === null ? '' : String(v);

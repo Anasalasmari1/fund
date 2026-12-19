@@ -87,7 +87,47 @@ body:not(.role-staff) [data-for=staff],body:not(.role-member) [data-for=member],
 .small{font-size:14px;margin:14px 0 0}
 </style>
 <div id="abar" class="bar lbar" hidden><div class="wrap"><span id="ab-txt"></span><button id="ab-pw" data-for="staff">تغيير كلمة السر</button><button id="ab-out">خروج</button></div></div>
+<div id="pend" class="bar pbar" hidden><div class="wrap"><span id="pend-t"></span><button id="pend-go">اعرضها</button></div></div>
 <div id="note" class="note" hidden></div>
+
+<style>
+body.cusmode #figs,body.cusmode #nav,body.cusmode #abar,body.cusmode #login,body.cusmode main,body.cusmode #pend{display:none!important}
+.pbar{background:var(--soft);border-bottom:1px solid var(--acc)}
+.cusp{max-width:640px;margin:24px auto 56px}
+.cfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0 4px}
+.cfig div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field)}.cfig span{display:block;font-size:13px;color:var(--mute)}.cfig b{font-size:18px}.cfig .w{background:var(--soft);border-color:var(--acc)}
+.citems{display:grid;gap:8px;margin-top:8px}
+.ci{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.ci>div:first-child{flex:1 1 200px}.ci small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.ci.pending{border-color:var(--acc);background:var(--soft)}.ci.rejected{opacity:.7}.ci.rejected b{text-decoration:line-through}
+.ci .racts{align-items:center}.ci .racts button{min-height:38px;padding:4px 12px;font-size:14px}
+h4.ch{margin:18px 0 0;font-size:16px}
+#dlg .cfig b{font-size:16px}
+#dlg:has(.cfig){width:min(600px,calc(100vw - 32px))}
+</style>
+<section id="cusp" class="wrap" hidden>
+  <div class="card cusp" id="cp-main" hidden>
+    <h2 id="cp-title">عهدة</h2>
+    <p class="mute" id="cp-sub" style="margin:6px 0 0"></p>
+    <div class="cfig" id="cp-fig"></div>
+    <p class="plan" id="cp-closed" hidden></p>
+    <div id="cp-form-box">
+      <h3 style="margin-top:20px">تسجيل مصروف</h3>
+      <form id="cp-form" novalidate>
+        <label for="cp-amt">المبلغ</label><input id="cp-amt" inputmode="decimal" placeholder="كم دفعت؟">
+        <label for="cp-desc">وش المصروف؟</label><input id="cp-desc" maxlength="120" placeholder="مثل: ذبيحة، مويه، إيجار استراحة">
+        <label for="cp-date">التاريخ</label><input id="cp-date" type="date">
+        <div class="acts"><button class="pri" id="cp-go">إضافة المصروف</button><button type="button" id="cp-cancel" hidden>إلغاء التعديل</button></div>
+      </form>
+    </div>
+    <div id="cp-notify" style="margin-top:16px"></div>
+    <h3 style="margin-top:22px">المصروفات اللي سجّلتها</h3>
+    <div id="cp-list" class="citems"></div>
+    <p class="mute small">المصروفات تنخصم من الصندوق بعد ما يعتمدها مدير الصندوق. وتقدر تعدّل أو تحذف أي مصروف قبل اعتماده.</p>
+    <p class="small"><a id="cp-home" href="./" style="color:var(--accT)">الدخول للموقع</a></p>
+  </div>
+  <p id="cp-err" class="card login" hidden>جارٍ فتح العهدة…</p>
+</section>
 
 <section id="login" class="wrap">
   <form id="f-login" class="card login" novalidate>
@@ -235,7 +275,7 @@ main>section{padding-block:26px 48px}
     <button id="add-cus" class="pri" type="button">+ عهدة جديدة</button>
   </div>
   <p class="hint">لما تعطي أحد مبلغ من الصندوق يصرف منه، سجّله هنا كعهدة، وأرسل له رسالة واتساب بضغطة زر. ولما يخلّص، اضغط «تسوية» واكتب كم صرف: ينضاف المصروف للصندوق، ويوضح لك كم يرجع.</p>
-  <p class="plan warn" id="cus-old" hidden>العهد تحتاج تحديث كود Apps Script للإصدار ٤ قبل ما تقدر تسجّلها.</p>
+  <p class="plan warn" id="cus-old" hidden>العهد تحتاج تحديث كود Apps Script للإصدار ٥ قبل ما تقدر تسجّلها.</p>
   <div class="card" style="margin-top:14px">
     <div class="mtop"><div class="chips" id="cus-f" role="group" aria-label="العرض"></div></div>
     <div class="sums" id="cus-sums"></div>
@@ -403,7 +443,7 @@ const ph=s=>{let d=String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).rep
 const phBad=s=>{if(!String(s||'').trim())return false;const p=ph(s);return!p||(p.startsWith('05')&&p.length!==10)};
 const ROLE={dev:'المبرمج التقني',manager:'مدير الصندوق',member:'عضو'};
 
-const S={set:{},mem:new Map(),pay:new Map(),mov:new Map(),users:new Map(),agg:null,role:null,me:null,ok:{},seen:{},year:now.getFullYear(),dirty:false,listAll:{in:false,out:false},cus:new Map(),cusAll:false,rep:'sum',repAll:false,repMem:''};
+const S={set:{},mem:new Map(),pay:new Map(),mov:new Map(),users:new Map(),agg:null,role:null,me:null,ok:{},seen:{},year:now.getFullYear(),dirty:false,listAll:{in:false,out:false},cus:new Map(),items:new Map(),cusAll:false,rep:'sum',repAll:false,repMem:''};
 let db=null;
 const STAFF=()=>S.role==='dev'||S.role==='manager',VO=()=>!STAFF();
 const API=String(window.FUND_API||'').trim();
@@ -553,7 +593,7 @@ function whoCard(m,own){
 function renderMine(){
   const box=$('mine');if(S.role!=='member'){box.innerHTML='';return}
   const m=S.mem.get(S.me?.id)||mems()[0],cs=[...S.cus.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  box.innerHTML=(m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>')+(cs.length?`<div class="who own" style="margin-top:12px"><h4>العهد اللي استلمتها</h4><table><tbody>${cs.map(c=>`<tr><td>${dL(c.date)}${c.purpose?`<div class="mute" style="font-size:13px">${esc(c.purpose)}</div>`:''}</td><td>${R(c.amount)}</td><td>${c.status==='closed'?`مسوّاة${c.spent!=null?`<div class="mute" style="font-size:13px">صرف ${N(c.spent)}</div>`:''}`:'<span class="hot">مفتوحة</span>'}</td></tr>`).join('')}</tbody></table></div>`:'');
+  box.innerHTML=(m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>')+(cs.length?`<div class="who own" style="margin-top:12px"><h4>العهد اللي استلمتها</h4><table><tbody>${cs.map(c=>{const ap=cSum(c.id,'approved'),open=c.status!=='closed';return`<tr><td>${dL(c.date)}${c.purpose?`<div class="mute" style="font-size:13px">${esc(c.purpose)}</div>`:''}</td><td>${R(c.amount)}<div class="mute" style="font-size:13px">معتمد ${N(ap)}</div></td><td>${open?`<span class="hot">مفتوحة</span>${c.key?`<div><a href="#c=${esc(c.id)}.${esc(c.key)}" style="font-size:13px;color:var(--accT)">سجّل مصروفاتك</a></div>`:''}`:'مسوّاة'}</td></tr>`}).join('')}</tbody></table></div>`:'');
 }
 $('mine').addEventListener('click',e=>{const l=e.target.closest('[data-late]');const m=l&&S.mem.get(l.dataset.late);if(m)lateDlg(m)});
 
@@ -764,45 +804,61 @@ function movDlg(v){
 
 /* ---------- custody ---------- */
 const strip=o=>{const r={...o};delete r.id;return r};
-const openCus=()=>{let t=0;for(const c of S.cus.values())if(c.status!=='closed')t+=+c.amount||0;return t};
+const cItems=id=>[...S.items.values()].filter(i=>i.custody===id).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0));
+const cSum=(id,st)=>r2(cItems(id).filter(i=>i.status===st).reduce((t,i)=>t+(+i.amount||0),0));
+const cOut=c=>c.status==='closed'?0:r2((+c.amount||0)-cSum(c.id,'approved'));
+const openCus=()=>{let t=0;for(const c of S.cus.values())t+=cOut(c);return r2(t)};
+const pendList=()=>[...S.items.values()].filter(i=>i.status==='pending'&&S.cus.get(i.custody)&&S.cus.get(i.custody).status!=='closed');
+const BASE=location.origin+location.pathname;
+const cusLink=c=>c.key?`${BASE}#c=${c.id}.${c.key}`:'';
+const newKey=()=>{const a=new Uint8Array(20);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
 const WAI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>';
 const waNum=p=>{const d=ph(p);return!d?'':d.startsWith('05')&&d.length===10?'966'+d.slice(1):d.replace(/^0+/,'')};
 const waLink=(p,msg)=>`https://wa.me/${waNum(p)}?text=${encodeURIComponent(msg)}`;
 const waSig=()=>S.role==='manager'?`${S.me?.name||''}\nمدير ${S.set.name||'الصندوق'}`:`إدارة ${S.set.name||'الصندوق'}`;
+const grpL=i=>i.group===OTHER?(i.reason?'أخرى: '+i.reason:'أخرى'):(i.group||'');
 function cusMsg(c){
+  const link=cusLink(c);
   return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
     `نفيدكم باستلامكم عهدة مالية من ${S.set.name||'الصندوق'}، وتفاصيلها:`,
     `▪️ المبلغ: ${R(c.amount)}`,...(c.purpose?[`▪️ الغرض: ${c.purpose}`]:[]),`▪️ تاريخ الاستلام: ${dL(c.date||TODAY)}`,'',
-    'نرجو الاحتفاظ بفواتير المصروفات، وإعادة المبلغ المتبقي بعد الانتهاء، عشان تتم تسوية العهدة.','',
+    ...(link?['نرجو تسجيل مصروفات العهدة أول بأول من هذا الرابط، وبعد اعتمادها تنخصم من الصندوق:',link,'']:[]),
+    'ونرجو الاحتفاظ بالفواتير، وإعادة المبلغ المتبقي بعد الانتهاء.','',
     'شاكرين لكم تعاونكم وأمانتكم 🌹',waSig()].join('\n');
 }
 function settleMsg(c){
   const r=+c.returned||0;
   return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
     `تمت تسوية العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,
-    `▪️ مبلغ العهدة: ${R(c.amount)}`,+c.spent>0?`▪️ المصروف: ${R(c.spent)}`:'▪️ لم يُصرف منها شيء',
+    `▪️ مبلغ العهدة: ${R(c.amount)}`,+c.spent>0?`▪️ المصروفات المعتمدة: ${R(c.spent)}`:'▪️ لم يُصرف منها شيء',
     r>0?`▪️ المُعاد للصندوق: ${R(r)}`:r<0?`▪️ المستحق لكم من الصندوق: ${R(-r)}`:'▪️ صُرفت العهدة كاملة',
     `▪️ تاريخ التسوية: ${dL(c.closed||TODAY)}`,'',
     'جزاكم الله خيرًا على جهدكم وأمانتكم 🌹',waSig()].join('\n');
 }
-const cusOld=()=>(S.apiV||0)<4;
+const cusOld=()=>(S.apiV||0)<5;
+function renderPend(){
+  const n=STAFF()?pendList().length:0,b=$('pend');b.hidden=!n;
+  const tb=document.querySelector('.tabs [data-t=cus]');if(tb)tb.textContent=n?`العهد (${Y(n)})`:'العهد';
+  if(n)$('pend-t').textContent=n===1?'فيه مصروف عهدة واحد بانتظار اعتمادك.':`فيه ${Y(n)} مصروفات عهد بانتظار اعتمادك.`;
+}
+$('pend-go').addEventListener('click',()=>show('cus'));
 function renderCus(){
-  if(!STAFF())return;
+  renderPend();if(!STAFF())return;
   const old=cusOld();$('cus-old').hidden=!old||!S.seen.mov;$('add-cus').hidden=old;
   const all=S.cusAll,L=[...S.cus.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0)),V=all?L:L.filter(c=>c.status!=='closed');
   const nOpen=L.filter(c=>c.status!=='closed').length;
   $('cus-f').innerHTML=`<button type="button" data-cf="open" aria-pressed="${!all}">المفتوحة${nOpen?' ('+Y(nOpen)+')':''}</button><button type="button" data-cf="all" aria-pressed="${all}">الكل</button>`;
-  let sp=0,rt=0;for(const c of L)if(c.status==='closed'){sp+=+c.spent||0;rt+=+c.returned||0}
-  $('cus-sums').innerHTML=L.length?`<span>مع أصحاب العهد الحين: <b>${R(openCus())}</b></span>`+(sp?`<span>صُرف من العهد: <b>${R(sp)}</b></span>`:'')+(rt>0?`<span>رجع للصندوق: <b>${R(rt)}</b></span>`:''):'';
+  let ap=0;for(const c of L)ap+=cSum(c.id,'approved');const pe=pendList().reduce((t,i)=>t+(+i.amount||0),0);
+  $('cus-sums').innerHTML=L.length?`<span>مع أصحاب العهد الحين: <b>${R(openCus())}</b></span>`+(ap?`<span>المصروفات المعتمدة: <b>${R(ap)}</b></span>`:'')+(pe?`<span class="hot">بانتظار الاعتماد: <b>${R(pe)}</b></span>`:''):'';
   const t=$('cus-t');
   if(!V.length){t.innerHTML=`<tbody><tr><td class="mute">${!S.seen.mov?'جارٍ التحميل…':all||!L.length?'ما فيه عهد. اضغط «+ عهدة جديدة» لما تعطي أحد مبلغ من الصندوق.':'ما فيه عهد مفتوحة الحين.'}</td></tr></tbody>`;return}
-  t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',r=+c.returned||0;
+  t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',a=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,r=+c.returned||0;
     return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?esc(c.purpose):'<span class="mute">—</span>'}</td><td class="n">${R(c.amount)}</td>
-    <td>${closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:'<span class="tag warn">مفتوحة</span>'}</td>
-    <td class="racts"><a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>${closed?'':`<button data-cs="${esc(c.id)}">تسوية</button>`}<button data-ce="${esc(c.id)}">تعديل</button></td></tr>`}).join('')}</tbody>`;
+    <td>${closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:`<span class="tag">مفتوحة</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، ومعه ${N(r2(c.amount-a))}</div>`}</td>
+    <td class="racts"><button class="${pn?'pri':''}" data-cv="${esc(c.id)}">${pn?'اعتماد':'فتح'}</button><a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a></td></tr>`}).join('')}</tbody>`;
 }
 $('cus-f').addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(b){S.cusAll=b.dataset.cf==='all';renderCus()}});
-$('cus-t').addEventListener('click',e=>{const b=e.target.closest('[data-cs],[data-ce]');if(!b)return;const c=S.cus.get(b.dataset.cs||b.dataset.ce);if(!c)return;b.dataset.cs?settleDlg(c):cusDlg(c)});
+$('cus-t').addEventListener('click',e=>{const b=e.target.closest('[data-cv]');if(b)cusView(b.dataset.cv)});
 $('add-cus').addEventListener('click',()=>cusDlg(null));
 function waDlg(title,lead,c,msg){
   openDlg(`<h3>${title}</h3><p style="margin:8px 0 0">${lead}</p><div class="wamsg">${esc(msg)}</div>
@@ -810,17 +866,85 @@ function waDlg(title,lead,c,msg){
   <p class="mute" style="font-size:13px;margin:10px 0 0">${c.phone?`بيفتح لك الواتساب على رقم ${esc(c.name)} والرسالة جاهزة، واضغط إرسال.`:'ما فيه رقم جوال مسجّل، فبيفتح لك الواتساب وتختار الشخص بنفسك.'}</p>`,()=>{});
 }
 function amtChips(id,list,cur){return`<div class="chips" id="${id}">${list.map(([v,l])=>`<button type="button" data-q="${v}" aria-pressed="${String(cur)!==''&&+cur===v}">${l??N(v)}</button>`).join('')}</div>`}
-function cusDlg(c){
-  if(c&&c.status==='closed'){
-    const r=+c.returned||0;
-    openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${R(c.amount)}${c.purpose?' — '+esc(c.purpose):''}، استلمها ${dL(c.date)}</p>
-    <p class="plan">تمت التسوية في ${dL(c.closed)}: صرف ${R(c.spent)}${r>0?`، ورجع للصندوق ${R(r)}`:r<0?`، والصندوق يرجّع له ${R(-r)}`:''}.${c.move?' والمصروف مسجّل في «المصروفات».':''}</p>
-    <div class="acts"><button class="danger" data-a="reopen">إلغاء التسوية</button><button data-a="close">إغلاق</button></div>
-    <p class="mute" style="font-size:13px;margin:10px 0 0">إلغاء التسوية يحذف مصروفها من الصندوق، وترجع العهدة مفتوحة.</p>`,async a=>{
-      if(a!=='reopen')return;const cu={...c,status:'open',spent:null,returned:null,closed:'',move:''},ops=[];
+function bindAmt(qid,iid,cb){const q=$(qid),inp=$(iid);q.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;inp.value=b.dataset.q;q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));cb&&cb()};
+  inp.oninput=()=>{q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.q===String(num(inp.value)))));cb&&cb()}}
+function grpPicker(init){let g=init||'';const draw=()=>{$('d-grps').innerHTML=chipRow([...GROUPS,OTHER],g,'data-grp');$('d-why-box').hidden=g!==OTHER};draw();
+  $('d-grps').onclick=e=>{const b=e.target.closest('[data-grp]');if(b){g=b.dataset.grp;draw();if(g===OTHER)$('d-why').focus()}};
+  return()=>{if(!g){toast('اختر مجموعة المصروف');return null}const reason=g===OTHER?$('d-why').value.trim():'';if(g===OTHER&&!reason){toast('اكتب السبب');return null}return{g,reason}}}
+const GRP_HTML=`<label id="d-grps-l">مجموعة المصروف <span class="opt req">مطلوب</span></label><div class="chips" id="d-grps" role="group" aria-labelledby="d-grps-l"></div>
+  <div id="d-why-box" hidden><label for="d-why">السبب</label><input id="d-why" maxlength="120" placeholder="اكتب سبب الصرف"></div>`;
+let lastGrp='';
+function cusView(id){
+  const c=S.cus.get(id);if(!c){closeDlg();return}
+  const L=cItems(id),ap=cSum(id,'approved'),pe=cSum(id,'pending'),closed=c.status==='closed',link=cusLink(c),r=+c.returned||0;
+  openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${c.purpose?esc(c.purpose)+'، ':''}استلمها ${dL(c.date)}${closed?`، وتسوّت ${dL(c.closed)}`:''}</p>
+  <div class="cfig"><div><span>مبلغ العهدة</span><b>${R(c.amount)}</b></div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(r<0?'المستحق له':'رجع للصندوق'):'المتبقي معه'}</span><b>${R(closed?Math.abs(r):r2(c.amount-ap))}</b></div></div>
+  <h4 class="ch">المصروفات</h4>
+  ${L.length?`<div class="citems">${L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='approved'&&i.group?'، '+esc(grpL(i)):''}${i.status==='rejected'&&i.note?'، '+esc(i.note):''}</small></div>${i.status==='pending'&&!closed?`<div class="racts"><button class="pri" data-a="ok:${esc(i.id)}">اعتماد</button><button data-a="no:${esc(i.id)}">رفض</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join('')}</div>`
+    :`<p class="mute" style="margin:6px 0 0">ما فيه مصروفات مسجّلة للحين.${link&&!closed?` أرسل الرابط لـ${esc(c.name)} عشان يسجّلها، أو سجّلها أنت من «+ مصروف».`:''}</p>`}
+  <div class="acts">${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button><button class="pri" data-a="settle">تسوية وإغلاق</button>`}
+  <a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>
+  ${!closed?(link?'<button data-a="copy">نسخ الرابط</button>':'<button data-a="mk">إنشاء رابط</button>'):''}<button data-a="edit">تعديل</button><button data-a="close">إغلاق</button></div>`,async a=>{
+    if(a.startsWith('ok:')){approveDlg(id,a.slice(3));return false}
+    if(a.startsWith('no:')){rejectDlg(id,a.slice(3));return false}
+    if(a==='add'){staffItemDlg(id);return false}
+    if(a==='settle'){if(cItems(id).some(i=>i.status==='pending')){toast('فيه مصروفات بانتظار الاعتماد، اعتمدها أو ارفضها أول');return false}settleDlg(id);return false}
+    if(a==='edit'){cusDlg(c);return false}
+    if(a==='copy'){try{await navigator.clipboard.writeText(link);toast('نُسخ رابط العهدة')}catch{prompt('انسخ الرابط:',link)}return false}
+    if(a==='mk'){const cu={...c,key:newKey()};if(await write(()=>db.doc('custody/'+id).set(strip(cu))))cusView(id);return false}
+    if(a==='reopen'){const cu={...c,status:'open',spent:null,returned:null,closed:'',move:''},ops=[];
       if(c.move)ops.push({op:'del',table:'moves',id:c.move});ops.push({op:'set',table:'custody',doc:cu});
-      if(await write(async()=>{await api({op:'write',ops});if(c.move)S.mov.delete(c.move);S.cus.set(c.id,cu);later()})){toast('رجعت العهدة مفتوحة');return true}return false});
-    return}
+      if(await write(async()=>{await api({op:'write',ops});if(c.move)S.mov.delete(c.move);S.cus.set(id,cu);later()})){toast('رجعت العهدة مفتوحة');cusView(id)}return false}
+  });
+}
+async function approveItem(cid,i,g,reason,desc){
+  const c=S.cus.get(cid),mid=uid('v'),mv={id:mid,kind:'out',amount:+i.amount,date:i.date||TODAY,desc:desc||`${i.desc} (عهدة ${c.name})`,group:g,reason,member:null,from:'',created:Date.now()},it={...i,status:'approved',group:g,reason,move:mid,decided:Date.now()};
+  return write(async()=>{await api({op:'write',ops:[{op:'set',table:'moves',doc:mv},{op:'set',table:'cusItems',doc:it}]});S.mov.set(mid,mv);S.items.set(i.id,it);later()});
+}
+function approveDlg(cid,iid){
+  const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return cusView(cid);
+  openDlg(`<h3>اعتماد مصروف</h3><p style="margin:6px 0 0"><b>${R(i.amount)}</b>، ${esc(i.desc)}<br><span class="mute">سجّله ${esc(c.name)} بتاريخ ${dL(i.date)}</span></p>
+  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">بعد الاعتماد ينضاف المبلغ لمصروفات الصندوق، وينخصم من الرصيد.</p>
+  <div class="acts"><button class="pri" data-a="ok">اعتماد</button><button data-a="back">رجوع</button></div>`,async a=>{
+    if(a==='back'){cusView(cid);return false}const gp=get();if(!gp)return false;
+    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`اعتُمد ${R(i.amount)}، وانخصم من الصندوق`);cusView(cid)}return false});
+  const get=grpPicker(lastGrp);
+}
+function rejectDlg(cid,iid){
+  const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return cusView(cid);
+  openDlg(`<h3>رفض مصروف</h3><p style="margin:6px 0 0"><b>${R(i.amount)}</b>، ${esc(i.desc)}</p>
+  <label for="d-note">السبب <span class="opt">اختياري، يشوفه ${esc(c.name)}</span></label><input id="d-note" maxlength="120" placeholder="مثل: ما فيه فاتورة">
+  <div class="acts"><button class="danger" data-a="no">رفض المصروف</button><button data-a="back">رجوع</button></div>`,async a=>{
+    if(a==='back'){cusView(cid);return false}const it={...i,status:'rejected',note:$('d-note').value.trim(),decided:Date.now()};
+    if(await write(()=>db.doc('cusItems/'+iid).set(strip(it)))){toast('رُفض المصروف');cusView(cid)}return false});
+}
+function staffItemDlg(cid){
+  const c=S.cus.get(cid);if(!c)return;
+  openDlg(`<h3>مصروف على عهدة ${esc(c.name)}</h3>
+  <label for="d-amt">المبلغ</label><input id="d-amt" inputmode="decimal">
+  <label for="d-desc">البيان</label><input id="d-desc" maxlength="120" placeholder="وش المصروف؟">
+  <label for="d-date">التاريخ</label><input id="d-date" type="date" value="${TODAY}">
+  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">ينسجّل معتمد على طول، وينخصم من الصندوق.</p>
+  <div class="acts"><button class="pri" data-a="ok">إضافة واعتماد</button><button data-a="back">رجوع</button></div>`,async a=>{
+    if(a==='back'){cusView(cid);return false}
+    const v=num($('d-amt').value),desc=$('d-desc').value.trim();if(!(v>0)){toast('اكتب المبلغ');return false}if(!desc){toast('اكتب البيان');return false}
+    const gp=get();if(!gp)return false;const i={id:uid('i'),custody:cid,amount:v,desc,date:$('d-date').value||TODAY,status:'pending',group:'',reason:'',move:'',note:'',created:Date.now(),decided:null};
+    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`انضاف ${R(v)} على العهدة`);cusView(cid)}return false});
+  const get=grpPicker(lastGrp);
+}
+function settleDlg(cid){
+  const c=S.cus.get(cid);if(!c)return;const ap=cSum(cid,'approved'),r=r2(c.amount-ap);
+  openDlg(`<h3>تسوية عهدة ${esc(c.name)}</h3>
+  <p class="plan${r<0?' warn':''}">مبلغ العهدة ${R(c.amount)}، والمصروفات المعتمدة ${R(ap)}. ${r>0?`يرجع للصندوق ${R(r)} من ${esc(c.name)}.`:r<0?`صرف أكثر من العهدة، والصندوق يرجّع له ${R(-r)}.`:'صُرفت العهدة كاملة.'}</p>
+  <label for="d-date">تاريخ التسوية</label><input id="d-date" type="date" value="${TODAY}">
+  <p class="mute" style="font-size:13px;margin:10px 0 0">بعد الإغلاق ما يقدر ${esc(c.name)} يضيف مصروفات على العهدة. وتقدر تعيد فتحها لو احتجت.</p>
+  <div class="acts"><button class="pri" data-a="ok">إغلاق العهدة</button><button data-a="back">رجوع</button></div>`,async a=>{
+    if(a==='back'){cusView(cid);return false}
+    const cu={...c,status:'closed',spent:ap,returned:r,closed:$('d-date').value||TODAY};
+    if(!await write(()=>db.doc('custody/'+cid).set(strip(cu))))return false;
+    waDlg('تمت تسوية العهدة ✅',`أرسل لـ${esc(c.name)} رسالة بالتسوية:`,cu,settleMsg(cu));return false});
+}
+function cusDlg(c){
   let who=c?(c.member&&S.mem.has(c.member)?c.member:OM):'';
   const memOpts=()=>{$('d-who').innerHTML=memChips(who);$('d-oth-box').hidden=who!==OM};
   openDlg(`<h3>${c?'تعديل العهدة':'عهدة جديدة'}</h3>
@@ -831,55 +955,68 @@ function cusDlg(c){
   <input id="d-amt" inputmode="decimal" value="${esc(c?.amount??'')}" placeholder="أو اكتب مبلغًا آخر" style="margin-top:8px">
   <label for="d-pur">الغرض <span class="opt">اختياري</span></label><input id="d-pur" maxlength="120" value="${esc(c?.purpose||'')}" placeholder="مثل: تجهيزات اجتماع الملتقى">
   <label for="d-date">تاريخ الاستلام</label><input id="d-date" type="date" value="${esc(c?.date||TODAY)}">
-  <div class="acts"><button class="pri" data-a="save">${c?'حفظ':'تسجيل العهدة'}</button>${c?'<button class="danger" data-a="del">حذف العهدة</button>':''}<button data-a="close">إلغاء</button></div>`,async a=>{
-    if(a==='del'){const ref=db.doc('custody/'+c.id),old=strip(c);if(await write(()=>ref.delete())){toast(`حُذفت عهدة ${c.name}`,()=>write(()=>ref.set(old)));return true}return false}
+  <div class="acts"><button class="pri" data-a="save">${c?'حفظ':'تسجيل العهدة'}</button>${c?'<button class="danger" data-a="del">حذف العهدة</button><button data-a="back">رجوع</button>':'<button data-a="close">إلغاء</button>'}</div>`,async a=>{
+    if(a==='back'){cusView(c.id);return false}
+    if(a==='del'){const L=cItems(c.id);if(L.some(i=>i.status==='approved')){toast('فيها مصروفات معتمدة، ما تقدر تحذفها. تقدر تسوّيها وتغلقها.');return false}
+      if(!confirm(`متأكد تبي تحذف عهدة ${c.name}؟`))return false;
+      const ops=[...L.map(i=>({op:'del',table:'cusItems',id:i.id})),{op:'del',table:'custody',id:c.id}];
+      if(await write(async()=>{await api({op:'write',ops});for(const i of L)S.items.delete(i.id);S.cus.delete(c.id);later()})){toast(`حُذفت عهدة ${c.name}`);return true}return false}
     if(a!=='save')return;
     if(!who){toast('اختر الشخص اللي استلم العهدة');return false}
     const name=who===OM?$('d-oname').value.trim():S.mem.get(who)?.name;if(!name){toast('اكتب اسم الشخص');return false}
     const v=num($('d-amt').value);if(!(v>0)){toast('اختر المبلغ أو اكتبه');return false}
     const pv=$('d-ph').value;if(phBad(pv)){toast('رقم الجوال غير صحيح، اكتبه مثل 05xxxxxxxx');return false}
-    const id=c?.id||uid('c'),doc={...(c?strip(c):{status:'open',spent:null,returned:null,closed:'',move:'',created:Date.now()}),member:who===OM?null:who,name,phone:ph(pv),amount:v,purpose:$('d-pur').value.trim(),date:$('d-date').value||TODAY};
+    const id=c?.id||uid('c'),doc={...(c?strip(c):{status:'open',spent:null,returned:null,closed:'',move:'',created:Date.now(),by:S.me?.id||''}),member:who===OM?null:who,name,phone:ph(pv),amount:v,purpose:$('d-pur').value.trim(),date:$('d-date').value||TODAY};
+    if(!doc.key)doc.key=newKey();
     if(!await write(()=>db.doc('custody/'+id).set(doc)))return false;
-    if(c){toast('حُفظت العهدة');return true}
-    waDlg('تم تسجيل العهدة ✅',`عهدة ${esc(name)} بمبلغ ${R(v)}. أرسل له هذي الرسالة:`,{...doc,id},cusMsg(doc));return false;
+    if(c){toast('حُفظت العهدة');cusView(id);return false}
+    waDlg('تم تسجيل العهدة ✅',`عهدة ${esc(name)} بمبلغ ${R(v)}. أرسل له هذي الرسالة، وفيها رابط يسجّل منه مصروفاته:`,{...doc,id},cusMsg({...doc,id}));return false;
   });
   memOpts();
   $('d-who').onclick=e=>{const b=e.target.closest('[data-mm]');if(!b)return;const prev=who&&who!==OM?S.mem.get(who)?.phone||'':'';who=who===b.dataset.mm?'':b.dataset.mm;memOpts();
     const f=$('d-ph');if(who&&who!==OM){const m=S.mem.get(who);if(m?.phone&&(!f.value||f.value===prev))f.value=m.phone;else if(f.value===prev)f.value=''}if(who===OM)$('d-oname').focus()};
-  const q=$('d-q'),inp=$('d-amt');q.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;inp.value=b.dataset.q;q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};
-  inp.oninput=()=>q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.q===String(num(inp.value)))));
+  bindAmt('d-q','d-amt');
 }
-function settleDlg(c){
-  let g='';
-  const grps=()=>{$('d-grps').innerHTML=chipRow([...GROUPS,OTHER],g,'data-grp');$('d-why-box').hidden=g!==OTHER};
-  const upd=()=>{const s=num($('d-sp').value),el=$('d-res');$('d-grp-box').hidden=!(s>0);if(!(s>=0)){el.textContent='';el.classList.remove('warn');return}
-    const r=r2(c.amount-s);el.classList.toggle('warn',r<0);el.textContent=(s>0?`بينضاف مصروف ${R(s)} للصندوق. `:'ما بينضاف مصروف. ')+(r>0?`ويرجع للصندوق ${R(r)} من ${c.name}.`:r<0?`صرف أكثر من العهدة، والصندوق يرجّع له ${R(-r)}.`:'وصُرفت العهدة كاملة.')};
-  openDlg(`<h3>تسوية عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">العهدة ${R(c.amount)}${c.purpose?' — '+esc(c.purpose):''}، استلمها ${dL(c.date)}</p>
-  <label for="d-sp">كم صرف منها؟</label>${amtChips('d-q',[[c.amount,'صرفها كلها'],[0,'ما صرف شي']],'')}
-  <input id="d-sp" inputmode="decimal" placeholder="أو اكتب المبلغ اللي صرفه" style="margin-top:8px">
-  <p class="plan" id="d-res"></p>
-  <div id="d-grp-box" hidden>
-    <label id="d-grps-l">مجموعة المصروف <span class="opt req">مطلوب</span></label><div class="chips" id="d-grps" role="group" aria-labelledby="d-grps-l"></div>
-    <div id="d-why-box" hidden><label for="d-why">السبب</label><input id="d-why" maxlength="120" placeholder="اكتب سبب الصرف"></div>
-    <label for="d-desc">البيان <span class="opt">اختياري</span></label><input id="d-desc" maxlength="120" value="${esc('عهدة '+c.name+(c.purpose?': '+c.purpose:''))}">
-  </div>
-  <label for="d-date">تاريخ التسوية</label><input id="d-date" type="date" value="${TODAY}">
-  <div class="acts"><button class="pri" data-a="save">تسوية العهدة</button><button data-a="close">إلغاء</button></div>`,async a=>{
-    if(a!=='save')return;const s=num($('d-sp').value);
-    if(!(s>=0)){toast('اكتب كم صرف من العهدة');return false}
-    if(s>0&&!g){toast('اختر مجموعة المصروف');return false}
-    const reason=g===OTHER?$('d-why').value.trim():'';if(s>0&&g===OTHER&&!reason){toast('اكتب السبب');return false}
-    const date=$('d-date').value||TODAY,mid=s>0?uid('v'):'',ops=[];
-    const mv=s>0?{id:mid,kind:'out',amount:s,date,desc:$('d-desc').value.trim(),group:g,reason,member:null,from:'',created:Date.now()}:null;
-    const cu={...c,status:'closed',spent:s,returned:r2(c.amount-s),closed:date,move:mid};
-    if(mv)ops.push({op:'set',table:'moves',doc:mv});ops.push({op:'set',table:'custody',doc:cu});
-    if(!await write(async()=>{await api({op:'write',ops});if(mv)S.mov.set(mid,mv);S.cus.set(c.id,cu);later()}))return false;
-    waDlg('تمت تسوية العهدة ✅',`${mv?`انضاف مصروف ${R(s)} للصندوق. `:''}أرسل لـ${esc(c.name)} رسالة بالتسوية:`,cu,settleMsg(cu));return false;
-  });
-  grps();$('d-grps').onclick=e=>{const b=e.target.closest('[data-grp]');if(b){g=g===b.dataset.grp?'':b.dataset.grp;grps();if(g===OTHER)$('d-why').focus()}};
-  const q=$('d-q'),inp=$('d-sp');q.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;inp.value=b.dataset.q;q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));upd()};
-  inp.oninput=()=>{q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.q===String(num(inp.value)))));upd()};
+
+/* ---------- custodian page (opened from the custody link, no account) ---------- */
+const CP=(()=>{const m=location.hash.match(/^#c=([\w-]+)\.([\w-]+)$/);return m?{c:m[1],k:m[2]}:null})();
+let cpData=null,cpEdit=null;
+window.addEventListener('hashchange',()=>location.reload());
+function cpErr(msg){$('cp-main').hidden=true;$('cp-err').hidden=false;$('cp-err').textContent=msg}
+async function cpLoad(quiet){
+  try{cpData=await api({op:'cus_get',c:CP.c,k:CP.k});renderCP()}
+  catch(e){if(quiet&&cpData)return;cpErr(e.code==='bad_link'?'الرابط غير صحيح، أو العهدة انحذفت. تأكد من الرابط اللي وصلك.':e.code==='auth'||e.code==='bad_password'?'رابط العهدة يحتاج تحديث من مدير الموقع. جرّب بعدين.':'تعذّر فتح العهدة، تأكد من الإنترنت وحاول مرة ثانية.')}
 }
+function renderCP(){
+  const{cus:c,items:I,fund,by}=cpData,ap=r2(I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0)),P=I.filter(i=>i.status==='pending'),pe=r2(P.reduce((t,i)=>t+(+i.amount||0),0)),left=r2(c.amount-ap-pe),closed=c.status==='closed';
+  $('fund-name').textContent=fund||'الصندوق';$('cp-main').hidden=false;$('cp-err').hidden=true;
+  $('cp-title').textContent=`عهدة ${c.name}`;$('cp-sub').textContent=`${c.purpose?c.purpose+'، ':''}استلمتها ${dL(c.date)}`;
+  $('cp-fig').innerHTML=`<div><span>مبلغ العهدة</span><b>${R(c.amount)}</b></div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(+c.returned<0?'لك من الصندوق':'رجع للصندوق'):left<0?'تجاوزت العهدة بـ':'المتبقي معك'}</span><b>${R(closed?Math.abs(+c.returned||0):Math.abs(left))}</b></div>`;
+  $('cp-form-box').hidden=closed;$('cp-closed').hidden=!closed;
+  if(closed)$('cp-closed').textContent=`تمت تسوية هذي العهدة في ${dL(c.closed)}. المصروفات المعتمدة ${R(c.spent)}${+c.returned>0?`، والمُعاد للصندوق ${R(c.returned)}`:+c.returned<0?`، ولك من الصندوق ${R(-c.returned)}`:''}. جزاك الله خيرًا.`;
+  const L=I.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0));
+  $('cp-list').innerHTML=L.length?L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='rejected'&&i.note?'، السبب: '+esc(i.note):''}</small></div>${i.status==='pending'&&!closed?`<div class="racts"><span class="tag warn">بانتظار الاعتماد</span><button data-ce="${esc(i.id)}">تعديل</button><button data-cd="${esc(i.id)}">حذف</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد ✓':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join(''):'<p class="mute" style="margin:0">ما سجّلت مصروفات للحين.</p>';
+  const nb=$('cp-notify');
+  if(P.length&&!closed){const msg=['السلام عليكم ورحمة الله',`سجّلت مصروفات على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وهي بانتظار اعتمادك:`,...P.map(i=>`▪️ ${i.desc}: ${R(i.amount)}`),`المجموع: ${R(pe)}`,'',`تقدر تعتمدها من الموقع: ${BASE}`,'',c.name].join('\n');
+    nb.innerHTML=`<a class="wa big" href="${esc(waLink(by?.phone||'',msg))}" target="_blank" rel="noopener">${WAI}أبلغ ${esc(by?.name||'مدير الصندوق')} بالواتساب</a><p class="mute" style="font-size:13px;margin:6px 0 0">عشان يعتمد المصروفات اللي سجّلتها.</p>`}
+  else nb.innerHTML='';
+}
+$('cp-form').addEventListener('submit',async e=>{
+  e.preventDefault();const v=num($('cp-amt').value),desc=$('cp-desc').value.trim(),go=$('cp-go');
+  if(!(v>0))return toast('اكتب المبلغ');if(!desc)return toast('اكتب وش المصروف');
+  go.disabled=true;
+  try{cpData=await api({op:'cus_add',c:CP.c,k:CP.k,item:{id:cpEdit||undefined,amount:v,desc,date:$('cp-date').value||TODAY}});toast(cpEdit?'تعدّل المصروف':'انضاف المصروف، وينتظر الاعتماد');cpReset();renderCP()}
+  catch(e){toast(e.code==='closed'?'العهدة انقفلت، ما تقدر تضيف عليها':e.code==='locked'?'هذا المصروف انعتمد أو انرفض، ما تقدر تعدّله':e.code==='need_desc'?'اكتب وش المصروف':'تعذّر الحفظ، تأكد من الإنترنت وحاول مرة ثانية');if(e.code==='closed'||e.code==='locked')cpLoad(true)}
+  finally{go.disabled=false}
+});
+function cpReset(){cpEdit=null;$('cp-amt').value='';$('cp-desc').value='';$('cp-date').value=TODAY;$('cp-go').textContent='إضافة المصروف';$('cp-cancel').hidden=true}
+$('cp-cancel').addEventListener('click',cpReset);
+$('cp-list').addEventListener('click',async e=>{
+  const ed=e.target.closest('[data-ce]'),dl=e.target.closest('[data-cd]');
+  if(ed){const i=cpData.items.find(x=>x.id===ed.dataset.ce);if(!i)return;cpEdit=i.id;$('cp-amt').value=i.amount;$('cp-desc').value=i.desc;$('cp-date').value=i.date||TODAY;$('cp-go').textContent='حفظ التعديل';$('cp-cancel').hidden=false;$('cp-amt').focus();$('cp-form').scrollIntoView({block:'center',behavior:'smooth'});return}
+  if(dl){const i=cpData.items.find(x=>x.id===dl.dataset.cd);if(!i||!confirm(`تحذف «${i.desc}» بمبلغ ${R(i.amount)}؟`))return;
+    try{cpData=await api({op:'cus_del',c:CP.c,k:CP.k,id:i.id});if(cpEdit===i.id)cpReset();toast('انحذف المصروف');renderCP()}catch(e){toast(e.code==='locked'?'هذا المصروف انعتمد أو انرفض، ما تقدر تحذفه':'تعذّر الحذف، حاول مرة ثانية');cpLoad(true)}}
+});
 
 /* ---------- ledger ---------- */
 function ledger(){
@@ -962,11 +1099,15 @@ const REPS=[
     if(all){let i=0,o=0;for(const e of E){i+=e.i;o+=e.o}return{title:'كشف حساب الصندوق كامل',head,rows:E.map(row),foot:['','المجموع',r2(i),r2(o),r2(i-o)],money:[2,3,4]}}
     const s=String(y),before=E.filter(e=>e.d<s),inY=E.filter(e=>e.d.startsWith(s+'-')),carry=before.length?r2(before[before.length-1].b):0;let i=0,o=0;for(const e of inY){i+=e.i;o+=e.o}
     return{title:`كشف حساب الصندوق لسنة ${Y(y)}`,head,rows:[['',`رصيد منقول من ${Y(y-1)}`,'','',carry],...inY.map(row)],foot:['','المجموع',r2(i),r2(o),r2(carry+i-o)],money:[2,3,4]}}},
-  {id:'cus',name:'العهد',desc:'كل عهدة: لمن، وكم، والغرض، وكم صرف منها، وكم رجع للصندوق.',per:'yearall',build({y,all}){
-    const L=[...S.cus.values()].filter(c=>all||String(c.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0,ts=0,tr=0;
-    const rows=L.map(c=>{ta+=+c.amount||0;if(c.status==='closed'){ts+=+c.spent||0;tr+=+c.returned||0}
-      return[c.date||'',c.name||'',c.phone||'',c.purpose||'',r2(+c.amount||0),c.status==='closed'?'مسوّاة':'مفتوحة',c.status==='closed'?r2(+c.spent||0):'',c.status==='closed'?r2(+c.returned||0):'',c.closed||'']});
-    return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','الغرض','المبلغ','الحالة','المصروف','المُعاد','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),'',r2(ts),r2(tr),''],money:[4,6,7],empty:'ما فيه عهد.'}}},
+  {id:'cus',name:'العهد',desc:'كل عهدة: لمن، وكم، والغرض، وكم انعتمد من مصروفاتها، وكم باقي أو رجع.',per:'yearall',build({y,all}){
+    const L=[...S.cus.values()].filter(c=>all||String(c.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0,ts=0,tp=0;
+    const rows=L.map(c=>{const ap=cSum(c.id,'approved'),pe=cSum(c.id,'pending'),cl=c.status==='closed';ta+=+c.amount||0;ts+=ap;tp+=pe;
+      return[c.date||'',c.name||'',c.phone||'',c.purpose||'',r2(+c.amount||0),r2(ap),pe?r2(pe):'',r2(cl?+c.returned||0:c.amount-ap),cl?'مسوّاة':'مفتوحة',c.closed||'']});
+    return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','الغرض','المبلغ','المعتمد','بانتظار الاعتماد','الباقي أو المُعاد','الحالة','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),r2(ts),tp?r2(tp):'','','',''],money:[4,5,6,7],empty:'ما فيه عهد.'}}},
+  {id:'cusi',name:'مصروفات العهد',desc:'كل مصروف سجّله أصحاب العهد، وحالته: معتمد أو بانتظار الاعتماد أو مرفوض.',per:'yearall',build({y,all}){
+    const L=[...S.items.values()].filter(i=>all||String(i.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0;
+    const rows=L.map(i=>{const c=S.cus.get(i.custody);if(i.status==='approved')ta+=+i.amount||0;return[i.date||'',c?.name||'',c?.purpose||'',i.desc||'',r2(+i.amount||0),i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد',i.status==='approved'?grpL(i):'',i.note||'']});
+    return{title:all?'مصروفات العهد (كل السنوات)':`مصروفات العهد لسنة ${Y(y)}`,head:['التاريخ','صاحب العهدة','غرض العهدة','البيان','المبلغ','الحالة','المجموعة','ملاحظة'],rows,foot:['مجموع المعتمد','','','',r2(ta),'','',''],money:[4],empty:'ما فيه مصروفات عهد.'}}},
   {id:'stmt',name:'كشف حساب عضو',desc:'كل أشهر اشتراك العضو: المطلوب والمدفوع وحالة كل شهر.',per:'member',build({mid}){
     const m=S.mem.get(mid)||mems()[0];if(!m)return{title:'كشف حساب عضو',head:['الشهر'],rows:[],money:[]};
     const amt=+m.amount||0,start=m.start||CUR;let last=CUR;for(const p of S.pay.values())if(p.member===m.id&&p.month>last)last=p.month;
@@ -1094,7 +1235,7 @@ async function api(body){
   return j;
 }
 const ERR={dup_phone:'هذا الرقم مسجّل لعضو ثاني',dup_user:'الجوال أو الإيميل مستخدم لحساب ثاني',forbidden:'ما عندك صلاحية لهذا التعديل',weak_password:'كلمة السر لازم تكون ٦ أحرف أو أكثر',need_email:'الإيميل مطلوب',last_dev:'ما تقدر تحذف حسابك أو تغيّر دورك',bad_request:'البيانات ناقصة أو غير صحيحة'};
-const KEY={members:'mem',payments:'pay',moves:'mov',custody:'cus'};
+const KEY={members:'mem',payments:'pay',moves:'mov',custody:'cus',cusItems:'items'};
 function docRef(path){
   const[c,id]=path.split('/');
   return{id,path,
@@ -1174,7 +1315,7 @@ function pwDlg(){
 $('ab-pw').addEventListener('click',pwDlg);
 $('ab-out').addEventListener('click',()=>logout('سجّلت خروجك'));
 function logout(msg){
-  setToken('');S.role=null;S.me=null;S.agg=null;S.set={};for(const k of['mem','pay','mov','users','cus'])S[k]=new Map();S.seen={};S.ok={};S.dirty=false;
+  setToken('');S.role=null;S.me=null;S.agg=null;S.set={};for(const k of['mem','pay','mov','users','cus','items'])S[k]=new Map();S.seen={};S.ok={};S.dirty=false;
   if(dlg.open)closeDlg();if($('movdlg').open)$('movdlg').close();
   resetLogin();note('');applyMode();render();$('l-msg').textContent=msg||'';
 }
@@ -1207,7 +1348,7 @@ async function load(){
   try{
     const j=await api({op:'data'}),first=!S.role;
     S.role=j.me?.role||null;S.me=j.me||null;S.set=j.set||{};S.agg=j.agg||null;S.apiV=j.v||3;
-    for(const[k,a]of[['mem',j.mem],['pay',j.pay],['mov',j.mov],['users',j.users],['cus',j.cus]])S[k]=new Map((a||[]).map(x=>[x.id,x]));
+    for(const[k,a]of[['mem',j.mem],['pay',j.pay],['mov',j.mov],['users',j.users],['cus',j.cus],['items',j.items]])S[k]=new Map((a||[]).map(x=>[x.id,x]));
     S.seen={set:1,mem:1,pay:1,mov:1};S.ok={set:1,mem:1,pay:1,mov:1};S.loadedAt=Date.now();note('');fillSet();applyMode();
     if(first){let t='grid';try{t=sessionStorage.getItem('fund-tab')||'grid'}catch{}show(t)}
     render();if(first&&S.hi){toast(S.hi);S.hi=''}
@@ -1222,11 +1363,17 @@ async function ping(){
   try{const j=await api({op:'ping'});if(j.name&&j.name!==S.pingName){S.pingName=j.name;ls.set('fund-name',j.name);renderTop()}}
   catch(e){if(e.code==='bad_password'){S.oldApi=true;if(!S.role)$('l-msg').textContent=OLD}}
 }
-applyMode();render();
-if(!API)$('l-msg').textContent='الموقع ما انربط بجدول البيانات بعد.';
-else{ping();load()}
-setInterval(()=>{if(S.role&&document.visibilityState==='visible'&&!busy())load()},60000);
-document.addEventListener('visibilitychange',()=>{if(S.role&&document.visibilityState==='visible'&&Date.now()-(S.loadedAt||0)>15000)load()});
+if(CP){
+  document.body.classList.add('cusmode');document.body.classList.remove('out');$('cusp').hidden=false;$('cp-err').hidden=false;$('cp-date').value=TODAY;$('k-today').textContent='اليوم '+dL(TODAY);
+  if(API)cpLoad();else cpErr('الموقع ما انربط بجدول البيانات بعد.');
+  setInterval(()=>{if(document.visibilityState==='visible'&&!busy())cpLoad(true)},60000);
+}else{
+  applyMode();render();
+  if(!API)$('l-msg').textContent='الموقع ما انربط بجدول البيانات بعد.';
+  else{ping();load()}
+  setInterval(()=>{if(S.role&&document.visibilityState==='visible'&&!busy())load()},60000);
+}
+document.addEventListener('visibilitychange',()=>{if(!CP&&S.role&&document.visibilityState==='visible'&&Date.now()-(S.loadedAt||0)>15000)load()});
 }
 </script>
 </body>

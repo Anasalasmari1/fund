@@ -1,6 +1,6 @@
 /**
  * صندوق ملتقى الأقارب — الجسر بين الموقع وجدول Google Sheets.
- * الإصدار ٢: الأدوار وتسجيل الدخول.
+ * الإصدار ٣: الأدوار وتسجيل الدخول، وتقارير الأعضاء، والإعدادات للمبرمج فقط.
  *
  * بعد لصق هذا الكود:
  *   ١. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 2;
+const VERSION = 3;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -316,6 +316,21 @@ function agg_(set, mem, pay, mov) {
     if (Y) { if (v.kind === 'in') Y.other += +v.amount || 0; else Y.out += +v.amount || 0; }
   });
   Object.keys(years).forEach(function (y) { ['sub', 'other', 'out'].forEach(function (k) { years[y][k] = r2_(years[y][k]); }); });
+  // الملخص الشهري: دخل وخرج كل شهر، والرصيد في آخره
+  const D = {}, months = {}, odk = od ? String(od).slice(0, 7) : '';
+  const add = function (k, f, v) { (D[k] = D[k] || { sub: 0, other: 0, out: 0 })[f] += v; };
+  let bal = od ? 0 : op;
+  pay.forEach(function (p) { if (yOf(p.month) > 1900) add(String(p.month).slice(0, 7), 'sub', +p.amount || 0); });
+  mov.forEach(function (v) {
+    const k = String(v.date || '').slice(0, 7), a = +v.amount || 0;
+    if (yOf(k) > 1900) add(k, v.kind === 'in' ? 'other' : 'out', a); else bal += v.kind === 'in' ? a : -a;
+  });
+  for (let y = minY; y <= maxY; y++) for (let mo = 1; mo <= 12; mo++) {
+    const k = y + '-' + pad_(mo), d = D[k] || { sub: 0, other: 0, out: 0 };
+    if (odk === k) bal += op;
+    bal += d.sub + d.other - d.out;
+    months[k] = { sub: r2_(d.sub), other: r2_(d.other), out: r2_(d.out), end: r2_(bal) };
+  }
   let adv = 0, act = 0, paid = 0, got = 0, owed = 0, who = 0;
   pay.forEach(function (p) {
     if (String(p.month) > cy + '-12') adv += +p.amount || 0;
@@ -337,7 +352,7 @@ function agg_(set, mem, pay, mov) {
     owed += o;
     if (o > 0) who++;
   });
-  return { cur: CUR, years: years, adv: r2_(adv), act: act, paid: paid, got: r2_(got), owed: r2_(owed), who: who, members: mem.length };
+  return { cur: CUR, years: years, months: months, adv: r2_(adv), act: act, paid: paid, got: r2_(got), owed: r2_(owed), who: who, members: mem.length };
 }
 
 function r2_(n) { return Math.round(n * 100) / 100; }
@@ -348,7 +363,10 @@ function prevYM_(ym) { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (m <
 /* ---------- التعديلات (المدير والمبرمج) ---------- */
 
 function applyOp_(op, who) {
-  if (op.op === 'settings') return writeSettings_(op.doc || {});
+  if (op.op === 'settings') {
+    if (who.role !== 'dev') fail_('forbidden');
+    return writeSettings_(op.doc || {});
+  }
   if (op.op === 'user') return saveUser_(op.doc || {}, who);
   if (op.op === 'userdel') return delUser_(op.id, who);
   if (!TABLES[op.table] || op.table === 'users') fail_('bad_request', 'unknown table');

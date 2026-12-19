@@ -70,8 +70,8 @@ body:not(.role-staff) [data-for=staff],body:not(.role-member) [data-for=member],
     <button data-t="exp" aria-selected="false">المصروفات</button>
     <button data-t="sum" data-for="member" aria-selected="false">ملخص الصندوق</button>
     <button data-t="led" data-for="staff" aria-selected="false">كشف الحساب</button>
-    <button data-t="rep" data-for="staff" aria-selected="false">التقارير</button>
-    <button data-t="set" data-for="staff" aria-selected="false">الإعدادات</button>
+    <button data-t="rep" aria-selected="false">التقارير</button>
+    <button data-t="set" data-for="dev" aria-selected="false">الإعدادات</button>
   </nav>
 </header>
 <style>
@@ -250,7 +250,7 @@ main>section{padding-block:26px 48px}
     <h2>التقارير</h2>
     <button id="rep-all" class="pri" type="button">تصدير كل التقارير لسنة <span class="yl"></span> إكسل</button>
   </div>
-  <p class="hint">اختر التقرير، وتشوفه هنا، وتقدر تصدّره ملف إكسل. التقارير تظهر لمدير الصندوق والمبرمج بس.</p>
+  <p class="hint"><span data-for="staff">اختر التقرير، وتشوفه هنا، وتقدر تصدّره ملف إكسل. العضو يشوف تقاريره هو بس، مع ملخصات الصندوق والمصروفات.</span><span data-for="member">تقاريرك أنت، وملخصات الصندوق ومصروفاته. اختر التقرير، وتقدر تصدّره ملف إكسل.</span></p>
   <div class="card" style="margin-top:14px">
     <div class="chips" id="rep-list" role="group" aria-label="التقرير"></div>
     <div class="rtool">
@@ -292,7 +292,7 @@ main>section{padding-block:26px 48px}
     </fieldset>
     <button class="pri" id="s-save">حفظ الإعدادات</button>
   </form>
-  <div class="card set" data-for="staff">
+  <div class="card set">
     <h3>الأدوار والصلاحيات</h3>
     <p>هذا اللي يقدر يسويه كل دور في الموقع.</p>
     <div class="scroll" style="margin-top:10px"><table class="list perm">
@@ -303,11 +303,11 @@ main>section{padding-block:26px 48px}
         <tr><th>الأرقام اللي فوق</th><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><th>جدول الدفعات</th><td>كل الأعضاء + تعديل</td><td>كل الأعضاء + تعديل</td><td>صفه هو بس، عرض</td></tr>
         <tr><th>الأعضاء وأرقام جوالاتهم</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>✗</td></tr>
-        <tr><th>الإيرادات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>المجاميع بس</td></tr>
+        <tr><th>الإيرادات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>المجموع بس، بدون أسماء</td></tr>
         <tr><th>المصروفات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>عرض</td></tr>
         <tr><th>كشف الحساب</th><td>✓</td><td>✓</td><td>✗</td></tr>
-        <tr><th>التقارير وتصدير الإكسل</th><td>✓</td><td>✓</td><td>✗</td></tr>
-        <tr><th>إعدادات الصندوق</th><td>✓</td><td>✓</td><td>✗</td></tr>
+        <tr><th>التقارير وتصدير الإكسل</th><td>كل التقارير</td><td>كل التقارير</td><td>دفعاته ومتأخراته وكشف حسابه، وملخصات الصندوق والمصروفات</td></tr>
+        <tr><th>إعدادات الصندوق</th><td>✓</td><td>✗</td><td>✗</td></tr>
         <tr><th>إضافة المستخدمين وحذفهم</th><td>✓</td><td>✗</td><td>✗</td></tr>
       </tbody></table></div>
   </div>
@@ -766,7 +766,8 @@ function renderSum(){
 }
 
 /* ---------- reports ---------- */
-function yearRange(){let mn=now.getFullYear(),mx=mn;const od=S.set.openDate;if(od&&+od.slice(0,4)>1900)mn=Math.min(mn,+od.slice(0,4));
+function yearRange(){if(S.role==='member'){const ks=Object.keys(S.agg?.years||{}).map(Number),cy=now.getFullYear();return ks.length?[Math.min(...ks),Math.max(...ks)]:[cy,cy]}
+  let mn=now.getFullYear(),mx=mn;const od=S.set.openDate;if(od&&+od.slice(0,4)>1900)mn=Math.min(mn,+od.slice(0,4));
   for(const p of S.pay.values()){const y=+String(p.month).slice(0,4);if(y>1900){mn=Math.min(mn,y);mx=Math.max(mx,y)}}
   for(const v of S.mov.values()){const y=+String(v.date||'').slice(0,4);if(y>1900){mn=Math.min(mn,y);mx=Math.max(mx,y)}}return[mn,mx]}
 function yearNums(y){let sub=0,oth=0,o=0;for(const p of S.pay.values())if(String(p.month).startsWith(y+'-'))sub+=+p.amount||0;
@@ -774,12 +775,14 @@ function yearNums(y){let sub=0,oth=0,o=0;for(const p of S.pay.values())if(String
 const memStatus=m=>m.end?(m.end<CUR?'توقف بعد '+ymL(m.end):'حتى '+ymL(m.end)):'مستمر';
 const REPS=[
   {id:'sum',name:'الملخص السنوي',desc:'رصيد أول كل سنة، والاشتراكات، والإيرادات الأخرى، والمصروفات، ورصيد آخر السنة.',per:'none',build(){
-    const[mn,mx]=yearRange(),rows=[];let T=[0,0,0];
-    for(let y=mn;y<=mx;y++){const{sub,oth,o}=yearNums(y),end=yearBal(y);rows.push([y,r2(end-sub-oth+o),r2(sub),r2(oth),r2(o),r2(sub+oth-o),r2(end)]);T[0]+=sub;T[1]+=oth;T[2]+=o}
+    const rows=[];let T=[0,0,0];
+    if(S.role==='member'){const A=S.agg?.years||{};for(const y of Object.keys(A).map(Number).sort((a,b)=>a-b)){const r=A[y];rows.push([y,r2(r.end-r.sub-r.other+r.out),r.sub,r.other,r.out,r2(r.sub+r.other-r.out),r.end]);T[0]+=r.sub;T[1]+=r.other;T[2]+=r.out}}
+    else{const[mn,mx]=yearRange();for(let y=mn;y<=mx;y++){const{sub,oth,o}=yearNums(y),end=yearBal(y);rows.push([y,r2(end-sub-oth+o),r2(sub),r2(oth),r2(o),r2(sub+oth-o),r2(end)]);T[0]+=sub;T[1]+=oth;T[2]+=o}}
     return{title:'الملخص السنوي',head:['السنة','رصيد أول السنة','اشتراكات الأعضاء','إيرادات أخرى','المصروفات','صافي السنة','رصيد آخر السنة'],rows,foot:['المجموع','',r2(T[0]),r2(T[1]),r2(T[2]),r2(T[0]+T[1]-T[2]),''],money:[1,2,3,4,5,6]}}},
   {id:'month',name:'الملخص الشهري',desc:'دخل ومصروف كل شهر في السنة، والرصيد في آخر كل شهر.',per:'year',build({y}){
-    const rows=[];let T=[0,0,0];
-    for(let i=1;i<=12;i++){const ym=`${y}-${pad(i)}`;let sub=0,oth=0,o=0;for(const p of S.pay.values())if(p.month===ym)sub+=+p.amount||0;
+    const rows=[];let T=[0,0,0];const M=S.role==='member'?S.agg?.months:null;
+    if(S.role==='member'&&!M)return{title:`الملخص الشهري لسنة ${Y(y)}`,head:['الشهر'],rows:[],money:[],empty:'الملخص الشهري يحتاج تحديث كود Apps Script من المبرمج.'};
+    for(let i=1;i<=12;i++){const ym=`${y}-${pad(i)}`;if(M){const r=M[ym]||{sub:0,other:0,out:0,end:''};rows.push([MN[i-1],r.sub,r.other,r.out,r2(r.sub+r.other-r.out),r.end]);T[0]+=r.sub;T[1]+=r.other;T[2]+=r.out;continue}let sub=0,oth=0,o=0;for(const p of S.pay.values())if(p.month===ym)sub+=+p.amount||0;
       for(const v of S.mov.values())if(String(v.date||'').startsWith(ym)){if(v.kind==='in')oth+=+v.amount||0;else o+=+v.amount||0}
       rows.push([MN[i-1],r2(sub),r2(oth),r2(o),r2(sub+oth-o),r2(balTo(ym+'-31'))]);T[0]+=sub;T[1]+=oth;T[2]+=o}
     return{title:`الملخص الشهري لسنة ${Y(y)}`,head:['الشهر','اشتراكات الأعضاء','إيرادات أخرى','المصروفات','الصافي','الرصيد آخر الشهر'],rows,foot:['المجموع',r2(T[0]),r2(T[1]),r2(T[2]),r2(T[0]+T[1]-T[2]),''],money:[1,2,3,4,5]}}},
@@ -788,11 +791,11 @@ const REPS=[
     const list=mems().filter(m=>((m.start||CUR)<=`${y}-12`&&(!m.end||m.end>=`${y}-01`))||ms.some(ym=>P(m.id,ym)));
     const rows=list.map(m=>{let t=0;const c=ms.map((ym,i)=>{const p=P(m.id,ym);if(!p)return'';const v=+p.amount||0;t+=v;mt[i]+=v;return v}),A=arrears(m,y),LL=lateList(m),la=LL.reduce((s,x)=>s+x.a,0);
       yt+=t;ct+=A.cur.a;at+=la;return[m.name,...c,r2(t),A.cur.a?r2(A.cur.a):'',arrMonths(A.cur,0),la?r2(la):'',LL.map(x=>ymL(x.ym)).join('، ')]});
-    return{title:`دفعات الأعضاء لسنة ${Y(y)}`,head:['العضو',...MN,'المجموع',`متأخر في ${Y(y)}`,'أشهره','إجمالي المتأخرات','كل الأشهر المتأخرة'],rows,foot:['المجموع',...mt.map(v=>v?r2(v):''),r2(yt),ct?r2(ct):'','',at?r2(at):'',''],money:[...Array.from({length:14},(_,i)=>i+1),16]}}},
+    return{title:S.role==='member'?`دفعات ${list[0]?.name||''} لسنة ${Y(y)}`:`دفعات الأعضاء لسنة ${Y(y)}`,head:['العضو',...MN,'المجموع',`متأخر في ${Y(y)}`,'أشهره','إجمالي المتأخرات','كل الأشهر المتأخرة'],rows,foot:['المجموع',...mt.map(v=>v?r2(v):''),r2(yt),ct?r2(ct):'','',at?r2(at):'',''],money:[...Array.from({length:14},(_,i)=>i+1),16]}}},
   {id:'late',name:'المتأخرات',desc:'كل عضو عليه متأخرات: كم شهر، وكم المبلغ، وأي أشهر، حتى نهاية الشهر الماضي.',per:'none',build(){
     let tn=0,ta=0;const rows=[];
     for(const m of mems()){const L=lateList(m);if(!L.length)continue;const a=L.reduce((s,x)=>s+x.a,0);tn+=L.length;ta+=a;rows.push([m.name,m.phone||'',L.length,r2(a),L.map(x=>ymL(x.ym)+(x.part?` (باقي ${N(x.a)})`:'')).join('، ')])}
-    return{title:`المتأخرات حتى نهاية ${ymL(LAST)}`,head:['العضو','الجوال','عدد الأشهر','المبلغ','الأشهر المتأخرة'],rows,foot:['المجموع','',tn,r2(ta),''],money:[3]}}},
+    const one=S.role==='member';return{title:one?`متأخرات ${mems()[0]?.name||''} حتى نهاية ${ymL(LAST)}`:`المتأخرات حتى نهاية ${ymL(LAST)}`,head:['العضو','الجوال','عدد الأشهر','المبلغ','الأشهر المتأخرة'],rows,foot:['المجموع','',tn,r2(ta),''],money:[3],empty:one?`ما عليك متأخرات حتى نهاية ${ymL(LAST)}، الله يجزاك خير.`:'ما على أحد متأخرات.'}}},
   {id:'members',name:'ملخص الأعضاء',desc:'كل عضو: جواله واشتراكه، وكم دفع في كل سنة، والمتأخر عليه.',per:'none',build(){
     const[mn,mx]=yearRange(),ys=[];for(let y=mn;y<=mx;y++)ys.push(y);const T=ys.map(()=>0);let tt=0,to=0;
     const rows=mems().map(m=>{const by=ys.map(()=>0);let t=0;for(const p of S.pay.values())if(p.member===m.id){const i=ys.indexOf(+String(p.month).slice(0,4));if(i>=0)by[i]+=+p.amount||0;t+=+p.amount||0}
@@ -825,28 +828,34 @@ const REPS=[
       if(ym<=LAST){td+=due;if(pd<due)to+=due-pd}tp+=pd;rows.push([ymL(ym),due?r2(due):'',pd?r2(pd):'',st,p?.note||''])}
     return{title:`كشف حساب ${m.name}`,head:['الشهر','المطلوب','المدفوع','الحالة','ملاحظة'],rows,foot:['المجموع حتى '+ymL(LAST),r2(td),r2(tp),to?`متأخر ${N(to)} ريال`:'ما عليه متأخرات',''],money:[1,2]}}}
 ];
-const repById=id=>REPS.find(r=>r.id===id)||REPS[0];
-const buildRep=(R0,o={})=>R0.build({y:S.year,all:R0.per==='yearall'&&S.repAll,mid:S.repMem,...o});
-const cellH=(v,i,rep)=>v===''||v==null?'':typeof v==='number'?(rep.money.includes(i)?N(v):Y(v)):esc(v);
+const MEMREP=['sum','month','pay','late','stmt','exp','expg'];
+const MNAME={pay:'دفعاتي',late:'متأخراتي',stmt:'كشف حسابي'};
+const MDESC={sum:'أرقام الصندوق كله في كل سنة: رصيد أول السنة، والاشتراكات، والمصروفات، ورصيد آخر السنة.',month:'دخل الصندوق ومصروفه في كل شهر من السنة، والرصيد في آخر كل شهر.',pay:'دفعاتك في كل شهر من السنة، مع المتأخر عليك.',late:'الأشهر اللي ما دفعتها أو دفعت جزء منها، حتى نهاية الشهر الماضي.',stmt:'كل أشهر اشتراكك: المطلوب والمدفوع وحالة كل شهر.'};
+const isM=()=>S.role==='member';
+const repList=()=>isM()?REPS.filter(r=>MEMREP.includes(r.id)):REPS;
+const rname=r=>isM()&&MNAME[r.id]||r.name;
+const repById=id=>repList().find(r=>r.id===id)||repList()[0];
+const buildRep=(R0,o={})=>R0.build({y:S.year,all:R0.per==='yearall'&&S.repAll,mid:isM()?S.me?.id:S.repMem,...o});
+const cellH=(v,i,rep)=>v===''||v==null?'':typeof v==='number'?(rep.money.includes(i)?N(v):Y(v)):/^\d{4}-\d{2}-\d{2}$/.test(v)?dL(v):esc(v);
 function renderRep(){
-  if(!STAFF()||$('t-rep').hidden)return;
+  if(!S.role||$('t-rep').hidden)return;
   const R0=repById(S.rep),[mn,mx]=yearRange();
-  $('rep-list').innerHTML=REPS.map(r=>`<button type="button" data-rp="${r.id}" aria-pressed="${r.id===R0.id}">${r.name}</button>`).join('');
+  $('rep-list').innerHTML=repList().map(r=>`<button type="button" data-rp="${r.id}" aria-pressed="${r.id===R0.id}">${rname(r)}</button>`).join('');
   const yb=$('rep-years'),showY=R0.per==='year'||R0.per==='yearall',allOn=R0.per==='yearall'&&S.repAll;yb.hidden=!showY;
   if(showY){let h='';for(let y=mx;y>=mn;y--)h+=`<button type="button" data-ry="${y}" aria-pressed="${!allOn&&S.year===y}">${Y(y)}</button>`;yb.innerHTML=h+(R0.per==='yearall'?`<button type="button" data-ry="all" aria-pressed="${allOn}">كل السنوات</button>`:'')}
-  $('rep-mem-box').hidden=R0.per!=='member';$('rep-years').parentElement.hidden=!showY&&R0.per!=='member';
-  if(R0.per==='member'){const L=mems();if(!S.mem.has(S.repMem))S.repMem=L[0]?.id||'';$('rep-mem').innerHTML=L.map(m=>`<option value="${esc(m.id)}"${m.id===S.repMem?' selected':''}>${esc(m.name)}</option>`).join('')}
-  const rep=buildRep(R0);$('rep-title').textContent=rep.title;$('rep-desc').textContent=R0.desc;
-  $('rep-t').innerHTML=`<thead><tr>${rep.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rep.rows.length?rep.rows.map(r=>`<tr>${r.map((v,i)=>`<td>${cellH(v,i,rep)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${rep.head.length}" class="mute">ما فيه بيانات لهذا التقرير.</td></tr>`}</tbody>${rep.foot&&rep.rows.length?`<tfoot><tr>${rep.foot.map((v,i)=>`<td>${cellH(v,i,rep)}</td>`).join('')}</tr></tfoot>`:''}`;
+  $('rep-mem-box').hidden=R0.per!=='member'||isM();$('rep-years').parentElement.hidden=!showY&&(R0.per!=='member'||isM());
+  if(R0.per==='member'&&!isM()){const L=mems();if(!S.mem.has(S.repMem))S.repMem=L[0]?.id||'';$('rep-mem').innerHTML=L.map(m=>`<option value="${esc(m.id)}"${m.id===S.repMem?' selected':''}>${esc(m.name)}</option>`).join('')}
+  const rep=buildRep(R0);$('rep-title').textContent=rep.title;$('rep-desc').textContent=isM()&&MDESC[R0.id]||R0.desc;
+  $('rep-t').innerHTML=`<thead><tr>${rep.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rep.rows.length?rep.rows.map(r=>`<tr>${r.map((v,i)=>`<td>${cellH(v,i,rep)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${rep.head.length}" class="mute">${esc(rep.empty||'ما فيه بيانات لهذا التقرير.')}</td></tr>`}</tbody>${rep.foot&&rep.rows.length?`<tfoot><tr>${rep.foot.map((v,i)=>`<td>${cellH(v,i,rep)}</td>`).join('')}</tr></tfoot>`:''}`;
 }
 $('rep-list').addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;S.rep=b.dataset.rp;renderRep()});
 $('rep-years').addEventListener('click',e=>{const b=e.target.closest('[data-ry]');if(!b)return;if(b.dataset.ry==='all')S.repAll=true;else{S.repAll=false;S.year=+b.dataset.ry}render()});
 $('rep-mem').addEventListener('change',e=>{S.repMem=e.target.value;renderRep()});
-const sheetOf=(R0,rep)=>({name:R0.name,title:(S.set.name?S.set.name+' — ':'')+rep.title,head:rep.head,rows:rep.rows,foot:rep.foot,money:rep.money});
+const sheetOf=(R0,rep)=>({name:rname(R0),title:(S.set.name?S.set.name+' — ':'')+rep.title,head:rep.head,rows:rep.rows,foot:rep.foot,money:rep.money});
 function exportRep(id,o){const R0=repById(id),rep=buildRep(R0,o);return xlsx(rep.title,[sheetOf(R0,rep)])}
 $('rep-xl').addEventListener('click',()=>exportRep(S.rep));
-$('rep-all').addEventListener('click',()=>{const y=S.year;
-  xlsx(`تقارير الصندوق ${Y(y)}`,['sum','month','pay','late','members','exp','expg','inc','led'].map(id=>{const R0=repById(id);return sheetOf(R0,R0.build({y,all:false,mid:''}))}))});
+$('rep-all').addEventListener('click',()=>{const y=S.year,m=isM();
+  xlsx(m?`تقارير ${S.me?.name||''} ${Y(y)}`:`تقارير الصندوق ${Y(y)}`,(m?MEMREP:['sum','month','pay','late','members','exp','expg','inc','led']).map(id=>{const R0=repById(id);return sheetOf(R0,R0.build({y,all:false,mid:m?S.me?.id:''}))}))});
 $('dl-led-y').addEventListener('click',()=>exportRep('led',{y:S.year,all:false}));
 $('dl-led-all').addEventListener('click',()=>exportRep('led',{all:true}));
 
@@ -876,7 +885,7 @@ function fillSet(){
 }
 $('f-set').addEventListener('input',()=>S.dirty=true);
 $('f-set').addEventListener('submit',async e=>{
-  e.preventDefault();if(!S.ok.set)return toast('انتظر حتى تكتمل قراءة الإعدادات');
+  e.preventDefault();if(S.role!=='dev')return toast('الإعدادات للمبرمج التقني بس');if(!S.ok.set)return toast('انتظر حتى تكتمل قراءة الإعدادات');
   const f=id=>{const v=$(id).value.trim();if(!v)return null;const n=num(v);return isNaN(n)?undefined:n};
   const def=f('s-def'),opening=f('s-open'),bank=f('s-bank');
   if([def,opening,bank].includes(undefined))return toast('أحد المبالغ غير صحيح');
@@ -1029,10 +1038,10 @@ function applyMode(){
 }
 
 /* ---------- tabs ---------- */
-const ALLOW={staff:['grid','mem','inc','exp','led','rep','set'],member:['grid','exp','sum']};
+const ALLOW={dev:['grid','mem','inc','exp','led','rep','set'],manager:['grid','mem','inc','exp','led','rep'],member:['grid','exp','sum','rep']};
 const tabs=document.querySelectorAll('.tabs button');
 function show(t){
-  const ok=ALLOW[STAFF()?'staff':'member'];if(!ok.includes(t))t='grid';
+  const ok=ALLOW[S.role]||ALLOW.member;if(!ok.includes(t))t='grid';
   S.scrolled=null;S.tab=t;try{sessionStorage.setItem('fund-tab',t)}catch{}
   tabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);
   if(t==='grid')renderGrid();if(t==='rep')renderRep();

@@ -1,6 +1,6 @@
 /**
  * صندوق ملتقى الأقارب — الجسر بين الموقع وجدول Google Sheets.
- * الإصدار ٤: الأدوار وتسجيل الدخول، وتقارير الأعضاء والإعدادات للمبرمج فقط، والعهد مع رابط لتسجيل مصروفاتها واعتمادها.
+ * الإصدار ٤: الأدوار وتسجيل الدخول، وتقارير الأعضاء والإعدادات للمبرمج فقط، والعهد مع رابط لتسجيل مصروفاتها وفواتيرها واعتمادها.
  *
  * بعد لصق هذا الكود:
  *   ١. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 5;
+const VERSION = 6;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -38,8 +38,8 @@ const TABLES = {
   },
   cusItems: {
     sheet: 'مصروفات العهد',
-    cols: ['id', 'custody', 'amount', 'desc', 'date', 'status', 'group', 'reason', 'move', 'note', 'created', 'decided'],
-    head: ['المعرّف', 'معرّف العهدة', 'المبلغ', 'البيان', 'التاريخ', 'الحالة', 'المجموعة', 'السبب', 'معرّف المصروف', 'ملاحظة', 'وقت التسجيل', 'وقت القرار']
+    cols: ['id', 'custody', 'amount', 'desc', 'date', 'status', 'group', 'reason', 'move', 'note', 'created', 'decided', 'file'],
+    head: ['المعرّف', 'معرّف العهدة', 'المبلغ', 'البيان', 'التاريخ', 'الحالة', 'المجموعة', 'السبب', 'معرّف المصروف', 'ملاحظة', 'وقت التسجيل', 'وقت القرار', 'الفاتورة (ملف في درايف)']
   },
   users: {
     sheet: 'المستخدمون',
@@ -68,6 +68,7 @@ function setup() {
   ['members', 'payments', 'moves', 'custody', 'cusItems', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
   secret_();
   ensureDev_();
+  invoiceFolder_();
   MailApp.getRemainingDailyQuota();
   const dev = readTable_('users').filter(function (u) { return u.role === 'dev'; })[0];
   Logger.log(dev
@@ -94,11 +95,22 @@ function doPost(e) {
       case 'cus_get': return out_(cusView_(cusAuth_(req)));
       case 'cus_add': return out_(withLock_(function () { return cusAdd_(req); }));
       case 'cus_del': return out_(withLock_(function () { return cusDel_(req); }));
+      case 'cus_file': {
+        const c = cusAuth_(req), it = readTable_('cusItems').filter(function (i) { return i.custody === c.id && i.id === String(req.id || ''); })[0];
+        if (!it) fail_('no_file');
+        return out_(fileOut_(it.file));
+      }
     }
     const who = auth_(req.token);
     if (!who) return out_({ ok: false, code: 'auth' });
     if (req.op === 'data') return out_(data_(who));
     if (req.op === 'passwd') return out_(passwd_(who, req));
+    if (req.op === 'file') {
+      if (who.role === 'member') fail_('forbidden');
+      const it = readTable_('cusItems').filter(function (i) { return i.id === String(req.id || ''); })[0];
+      if (!it) fail_('no_file');
+      return out_(fileOut_(it.file));
+    }
     if (req.op === 'write') {
       if (who.role === 'member') fail_('forbidden');
       return out_(withLock_(function () {
@@ -393,7 +405,7 @@ function cusView_(c) {
   return {
     ok: true, v: VERSION, fund: readSettings_().name || '',
     cus: { id: c.id, name: c.name, amount: c.amount, purpose: c.purpose, date: c.date, status: c.status, spent: c.spent, returned: c.returned, closed: c.closed },
-    items: items.map(function (i) { return { id: i.id, amount: i.amount, desc: i.desc, date: i.date, status: i.status, note: i.note, created: i.created }; }),
+    items: items.map(function (i) { return { id: i.id, amount: i.amount, desc: i.desc, date: i.date, status: i.status, note: i.note, created: i.created, file: !!i.file }; }),
     by: u ? { name: u.name, phone: u.phone, role: u.role } : null
   };
 }
@@ -412,9 +424,15 @@ function cusAdd_(req) {
     if (!doc || doc.status !== 'pending') fail_('locked');
   } else {
     if (mine.length >= 300) fail_('too_many');
-    doc = { id: 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), custody: c.id, status: 'pending', group: '', reason: '', move: '', note: '', created: Date.now(), decided: null };
+    doc = { id: 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), custody: c.id, status: 'pending', group: '', reason: '', move: '', note: '', created: Date.now(), decided: null, file: '' };
   }
   doc.amount = amount; doc.desc = desc; doc.date = date;
+  if (it.file === null && doc.file) { trashFile_(doc.file); doc.file = ''; }
+  if (it.file && it.file.data) {
+    const old = doc.file;
+    doc.file = saveInvoice_(c, doc, it.file);
+    trashFile_(old);
+  }
   upsert_('cusItems', doc);
   return cusView_(c);
 }
@@ -424,8 +442,42 @@ function cusDel_(req) {
   if (c.status === 'closed') fail_('closed');
   const doc = readTable_('cusItems').filter(function (i) { return i.custody === c.id && i.id === String(req.id || ''); })[0];
   if (!doc || doc.status !== 'pending') fail_('locked');
+  trashFile_(doc.file);
   remove_('cusItems', doc.id);
   return cusView_(c);
+}
+
+/* ---------- فواتير العهد: تنحفظ في مجلد في درايف صاحب الشيت ---------- */
+
+function invoiceFolder_() {
+  const P = PropertiesService.getScriptProperties(), id = P.getProperty('INVOICE_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder('فواتير العهد — ' + (readSettings_().name || 'الصندوق'));
+  P.setProperty('INVOICE_FOLDER', f.getId());
+  return f;
+}
+
+function saveInvoice_(c, doc, file) {
+  const type = String(file.type || '');
+  if (!/^image\/(jpeg|png|webp|gif|heic|heif)$|^application\/pdf$/.test(type)) fail_('bad_file');
+  const bytes = Utilities.base64Decode(String(file.data || ''));
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) fail_('big_file');
+  const ext = type === 'application/pdf' ? 'pdf' : type.split('/')[1].replace('jpeg', 'jpg');
+  const name = [c.name, doc.date, doc.amount + ' ريال', doc.desc].join(' - ').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120) + '.' + ext;
+  return invoiceFolder_().createFile(Utilities.newBlob(bytes, type, name)).getId();
+}
+
+function trashFile_(id) {
+  if (!id) return;
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {}
+}
+
+function fileOut_(id) {
+  if (!id) fail_('no_file');
+  let f;
+  try { f = DriveApp.getFileById(id); } catch (e) { fail_('no_file'); }
+  const b = f.getBlob();
+  return { ok: true, type: b.getContentType(), name: f.getName(), data: Utilities.base64Encode(b.getBytes()) };
 }
 
 /* ---------- التعديلات (المدير والمبرمج) ---------- */
@@ -446,7 +498,13 @@ function applyOp_(op, who) {
     }
     return upsert_(op.table, doc);
   }
-  if (op.op === 'del') return remove_(op.table, op.id);
+  if (op.op === 'del') {
+    if (op.table === 'cusItems') {
+      const it = readTable_('cusItems').filter(function (i) { return i.id === op.id; })[0];
+      if (it) trashFile_(it.file);
+    }
+    return remove_(op.table, op.id);
+  }
   fail_('bad_request', 'unknown op');
 }
 

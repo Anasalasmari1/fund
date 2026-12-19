@@ -29,7 +29,7 @@ body.ro .edit{display:none!important}[hidden]{display:none!important}
 body.out #figs,body.out #nav,body.out #abar,body.out main{display:none!important}
 body:not(.role-staff) [data-for=staff],body:not(.role-member) [data-for=member],body:not(.role-dev) [data-for=dev]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(max-width:600px){table{font-size:13px}body .stack thead{display:none}body .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}body .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}body .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400}body .stack td:empty{display:none}body .stack td.racts{padding-inline-start:0;padding-top:8px}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body class="out">
 
 <style>
@@ -68,6 +68,7 @@ body:not(.role-staff) [data-for=staff],body:not(.role-member) [data-for=member],
     <button data-t="mem" data-for="staff" aria-selected="false">الأعضاء</button>
     <button data-t="inc" data-for="staff" aria-selected="false">الإيرادات</button>
     <button data-t="exp" aria-selected="false">المصروفات</button>
+    <button data-t="cus" data-for="staff" aria-selected="false">العهد</button>
     <button data-t="sum" data-for="member" aria-selected="false">ملخص الصندوق</button>
     <button data-t="led" data-for="staff" aria-selected="false">كشف الحساب</button>
     <button data-t="rep" aria-selected="false">التقارير</button>
@@ -221,6 +222,27 @@ main>section{padding-block:26px 48px}
 .sfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-bottom:18px}
 .sfig div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--field)}.sfig span{display:block;font-size:14px;color:var(--mute)}.sfig b{font-size:20px}
 </style>
+<style>
+.wa{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:4px 12px;border-radius:10px;background:#1a8d48;color:#fff;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
+.wa:hover{background:#147a3c}.wa.big{min-height:46px;font-size:16px;padding:8px 18px}.wa svg{width:18px;height:18px;flex:none}
+.wamsg{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.65;background:light-dark(#e3f6d8,#163a26);border-radius:12px 12px 4px 12px;padding:12px 14px;margin:14px 0 0;max-height:44vh;overflow:auto}
+.racts{display:flex;flex-wrap:wrap;gap:6px}
+.list td.racts{white-space:normal}
+</style>
+<section id="t-cus" hidden>
+  <div class="head">
+    <h2>العهد</h2>
+    <button id="add-cus" class="pri" type="button">+ عهدة جديدة</button>
+  </div>
+  <p class="hint">لما تعطي أحد مبلغ من الصندوق يصرف منه، سجّله هنا كعهدة، وأرسل له رسالة واتساب بضغطة زر. ولما يخلّص، اضغط «تسوية» واكتب كم صرف: ينضاف المصروف للصندوق، ويوضح لك كم يرجع.</p>
+  <p class="plan warn" id="cus-old" hidden>العهد تحتاج تحديث كود Apps Script للإصدار ٤ قبل ما تقدر تسجّلها.</p>
+  <div class="card" style="margin-top:14px">
+    <div class="mtop"><div class="chips" id="cus-f" role="group" aria-label="العرض"></div></div>
+    <div class="sums" id="cus-sums"></div>
+    <table id="cus-t" class="list stack"></table>
+  </div>
+</section>
+
 <section id="t-sum" hidden>
   <h2>ملخص الصندوق</h2>
   <p class="hint">أرقام الصندوق كله: كم دخل من الاشتراكات، وكم انصرف، والرصيد في آخر كل سنة.</p>
@@ -305,6 +327,7 @@ main>section{padding-block:26px 48px}
         <tr><th>الأعضاء وأرقام جوالاتهم</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>✗</td></tr>
         <tr><th>الإيرادات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>المجموع بس، بدون أسماء</td></tr>
         <tr><th>المصروفات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>عرض</td></tr>
+        <tr><th>العهد ورسائل الواتساب</th><td>✓</td><td>✓</td><td>عهده هو، عرض</td></tr>
         <tr><th>كشف الحساب</th><td>✓</td><td>✓</td><td>✗</td></tr>
         <tr><th>التقارير وتصدير الإكسل</th><td>كل التقارير</td><td>كل التقارير</td><td>دفعاته ومتأخراته وكشف حسابه، وملخصات الصندوق والمصروفات</td></tr>
         <tr><th>إعدادات الصندوق</th><td>✓</td><td>✗</td><td>✗</td></tr>
@@ -380,7 +403,7 @@ const ph=s=>{let d=String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).rep
 const phBad=s=>{if(!String(s||'').trim())return false;const p=ph(s);return!p||(p.startsWith('05')&&p.length!==10)};
 const ROLE={dev:'المبرمج التقني',manager:'مدير الصندوق',member:'عضو'};
 
-const S={set:{},mem:new Map(),pay:new Map(),mov:new Map(),users:new Map(),agg:null,role:null,me:null,ok:{},seen:{},year:now.getFullYear(),dirty:false,listAll:{in:false,out:false},rep:'sum',repAll:false,repMem:''};
+const S={set:{},mem:new Map(),pay:new Map(),mov:new Map(),users:new Map(),agg:null,role:null,me:null,ok:{},seen:{},year:now.getFullYear(),dirty:false,listAll:{in:false,out:false},cus:new Map(),cusAll:false,rep:'sum',repAll:false,repMem:''};
 let db=null;
 const STAFF=()=>S.role==='dev'||S.role==='manager',VO=()=>!STAFF();
 const API=String(window.FUND_API||'').trim();
@@ -451,9 +474,9 @@ function renderTop(){
   fig('k-late',owed?N(owed):'لا يوجد',owed?'ريال':'');$('k-latebox').classList.toggle('hot',owed>0);
   $('k-laten').textContent=owed?`على ${Y(who)} من الأعضاء، حتى نهاية ${MN[+LAST.slice(5)-1]}`:'الكل ملتزم حتى الشهر الماضي';
   const bk=S.set.bank;$('k-bankbox').hidden=mine||!(typeof bk==='number');
-  if(!mine&&typeof bk==='number'){const d=Math.round((bk-balance())*100)/100;
+  if(!mine&&typeof bk==='number'){const oc=openCus(),d=Math.round((bk-(balance()-oc))*100)/100;
     fig('k-bank',d===0?'مطابق':(d>0?'زيادة ':'نقص ')+N(Math.abs(d)),d===0?'':'ريال');
-    $('k-bankn').textContent=(d===0?'رصيد البنك يساوي المحسوب':d>0?'البنك أكثر من المحسوب':'البنك أقل من المحسوب')+(S.set.bankDate?'، '+dL(S.set.bankDate):'');}
+    $('k-bankn').textContent=(d===0?'رصيد البنك يساوي المحسوب':d>0?'البنك أكثر من المحسوب':'البنك أقل من المحسوب')+(oc?`، بعد خصم العهد المفتوحة ${R(oc)}`:'')+(S.set.bankDate?'، '+dL(S.set.bankDate):'');}
 }
 
 /* ---------- grid ---------- */
@@ -529,7 +552,8 @@ function whoCard(m,own){
 }
 function renderMine(){
   const box=$('mine');if(S.role!=='member'){box.innerHTML='';return}
-  const m=S.mem.get(S.me?.id)||mems()[0];box.innerHTML=m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>';
+  const m=S.mem.get(S.me?.id)||mems()[0],cs=[...S.cus.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  box.innerHTML=(m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>')+(cs.length?`<div class="who own" style="margin-top:12px"><h4>العهد اللي استلمتها</h4><table><tbody>${cs.map(c=>`<tr><td>${dL(c.date)}${c.purpose?`<div class="mute" style="font-size:13px">${esc(c.purpose)}</div>`:''}</td><td>${R(c.amount)}</td><td>${c.status==='closed'?`مسوّاة${c.spent!=null?`<div class="mute" style="font-size:13px">صرف ${N(c.spent)}</div>`:''}`:'<span class="hot">مفتوحة</span>'}</td></tr>`).join('')}</tbody></table></div>`:'');
 }
 $('mine').addEventListener('click',e=>{const l=e.target.closest('[data-late]');const m=l&&S.mem.get(l.dataset.late);if(m)lateDlg(m)});
 
@@ -738,6 +762,125 @@ function movDlg(v){
   else $('d-grps').onclick=e=>{const b=e.target.closest('[data-grp]');if(b){gg=gg===b.dataset.grp?'':b.dataset.grp;chips();if(gg===OTHER)$('d-why').focus()}};
 }
 
+/* ---------- custody ---------- */
+const strip=o=>{const r={...o};delete r.id;return r};
+const openCus=()=>{let t=0;for(const c of S.cus.values())if(c.status!=='closed')t+=+c.amount||0;return t};
+const WAI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>';
+const waNum=p=>{const d=ph(p);return!d?'':d.startsWith('05')&&d.length===10?'966'+d.slice(1):d.replace(/^0+/,'')};
+const waLink=(p,msg)=>`https://wa.me/${waNum(p)}?text=${encodeURIComponent(msg)}`;
+const waSig=()=>S.role==='manager'?`${S.me?.name||''}\nمدير ${S.set.name||'الصندوق'}`:`إدارة ${S.set.name||'الصندوق'}`;
+function cusMsg(c){
+  return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
+    `نفيدكم باستلامكم عهدة مالية من ${S.set.name||'الصندوق'}، وتفاصيلها:`,
+    `▪️ المبلغ: ${R(c.amount)}`,...(c.purpose?[`▪️ الغرض: ${c.purpose}`]:[]),`▪️ تاريخ الاستلام: ${dL(c.date||TODAY)}`,'',
+    'نرجو الاحتفاظ بفواتير المصروفات، وإعادة المبلغ المتبقي بعد الانتهاء، عشان تتم تسوية العهدة.','',
+    'شاكرين لكم تعاونكم وأمانتكم 🌹',waSig()].join('\n');
+}
+function settleMsg(c){
+  const r=+c.returned||0;
+  return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
+    `تمت تسوية العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,
+    `▪️ مبلغ العهدة: ${R(c.amount)}`,+c.spent>0?`▪️ المصروف: ${R(c.spent)}`:'▪️ لم يُصرف منها شيء',
+    r>0?`▪️ المُعاد للصندوق: ${R(r)}`:r<0?`▪️ المستحق لكم من الصندوق: ${R(-r)}`:'▪️ صُرفت العهدة كاملة',
+    `▪️ تاريخ التسوية: ${dL(c.closed||TODAY)}`,'',
+    'جزاكم الله خيرًا على جهدكم وأمانتكم 🌹',waSig()].join('\n');
+}
+const cusOld=()=>(S.apiV||0)<4;
+function renderCus(){
+  if(!STAFF())return;
+  const old=cusOld();$('cus-old').hidden=!old||!S.seen.mov;$('add-cus').hidden=old;
+  const all=S.cusAll,L=[...S.cus.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0)),V=all?L:L.filter(c=>c.status!=='closed');
+  const nOpen=L.filter(c=>c.status!=='closed').length;
+  $('cus-f').innerHTML=`<button type="button" data-cf="open" aria-pressed="${!all}">المفتوحة${nOpen?' ('+Y(nOpen)+')':''}</button><button type="button" data-cf="all" aria-pressed="${all}">الكل</button>`;
+  let sp=0,rt=0;for(const c of L)if(c.status==='closed'){sp+=+c.spent||0;rt+=+c.returned||0}
+  $('cus-sums').innerHTML=L.length?`<span>مع أصحاب العهد الحين: <b>${R(openCus())}</b></span>`+(sp?`<span>صُرف من العهد: <b>${R(sp)}</b></span>`:'')+(rt>0?`<span>رجع للصندوق: <b>${R(rt)}</b></span>`:''):'';
+  const t=$('cus-t');
+  if(!V.length){t.innerHTML=`<tbody><tr><td class="mute">${!S.seen.mov?'جارٍ التحميل…':all||!L.length?'ما فيه عهد. اضغط «+ عهدة جديدة» لما تعطي أحد مبلغ من الصندوق.':'ما فيه عهد مفتوحة الحين.'}</td></tr></tbody>`;return}
+  t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',r=+c.returned||0;
+    return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?esc(c.purpose):'<span class="mute">—</span>'}</td><td class="n">${R(c.amount)}</td>
+    <td>${closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:'<span class="tag warn">مفتوحة</span>'}</td>
+    <td class="racts"><a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>${closed?'':`<button data-cs="${esc(c.id)}">تسوية</button>`}<button data-ce="${esc(c.id)}">تعديل</button></td></tr>`}).join('')}</tbody>`;
+}
+$('cus-f').addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(b){S.cusAll=b.dataset.cf==='all';renderCus()}});
+$('cus-t').addEventListener('click',e=>{const b=e.target.closest('[data-cs],[data-ce]');if(!b)return;const c=S.cus.get(b.dataset.cs||b.dataset.ce);if(!c)return;b.dataset.cs?settleDlg(c):cusDlg(c)});
+$('add-cus').addEventListener('click',()=>cusDlg(null));
+function waDlg(title,lead,c,msg){
+  openDlg(`<h3>${title}</h3><p style="margin:8px 0 0">${lead}</p><div class="wamsg">${esc(msg)}</div>
+  <div class="acts"><a class="wa big" href="${esc(waLink(c.phone,msg))}" target="_blank" rel="noopener">${WAI}أرسل الرسالة بالواتساب</a><button data-a="close">إغلاق</button></div>
+  <p class="mute" style="font-size:13px;margin:10px 0 0">${c.phone?`بيفتح لك الواتساب على رقم ${esc(c.name)} والرسالة جاهزة، واضغط إرسال.`:'ما فيه رقم جوال مسجّل، فبيفتح لك الواتساب وتختار الشخص بنفسك.'}</p>`,()=>{});
+}
+function amtChips(id,list,cur){return`<div class="chips" id="${id}">${list.map(([v,l])=>`<button type="button" data-q="${v}" aria-pressed="${String(cur)!==''&&+cur===v}">${l??N(v)}</button>`).join('')}</div>`}
+function cusDlg(c){
+  if(c&&c.status==='closed'){
+    const r=+c.returned||0;
+    openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${R(c.amount)}${c.purpose?' — '+esc(c.purpose):''}، استلمها ${dL(c.date)}</p>
+    <p class="plan">تمت التسوية في ${dL(c.closed)}: صرف ${R(c.spent)}${r>0?`، ورجع للصندوق ${R(r)}`:r<0?`، والصندوق يرجّع له ${R(-r)}`:''}.${c.move?' والمصروف مسجّل في «المصروفات».':''}</p>
+    <div class="acts"><button class="danger" data-a="reopen">إلغاء التسوية</button><button data-a="close">إغلاق</button></div>
+    <p class="mute" style="font-size:13px;margin:10px 0 0">إلغاء التسوية يحذف مصروفها من الصندوق، وترجع العهدة مفتوحة.</p>`,async a=>{
+      if(a!=='reopen')return;const cu={...c,status:'open',spent:null,returned:null,closed:'',move:''},ops=[];
+      if(c.move)ops.push({op:'del',table:'moves',id:c.move});ops.push({op:'set',table:'custody',doc:cu});
+      if(await write(async()=>{await api({op:'write',ops});if(c.move)S.mov.delete(c.move);S.cus.set(c.id,cu);later()})){toast('رجعت العهدة مفتوحة');return true}return false});
+    return}
+  let who=c?(c.member&&S.mem.has(c.member)?c.member:OM):'';
+  const memOpts=()=>{$('d-who').innerHTML=memChips(who);$('d-oth-box').hidden=who!==OM};
+  openDlg(`<h3>${c?'تعديل العهدة':'عهدة جديدة'}</h3>
+  <label id="d-who-l">لمن العهدة؟ <span class="opt req">مطلوب</span></label><div class="chips" id="d-who" role="group" aria-labelledby="d-who-l"></div>
+  <div id="d-oth-box" hidden><label for="d-oname">الاسم</label><input id="d-oname" maxlength="80" value="${esc(c&&(!c.member||!S.mem.has(c.member))?c.name:'')}" placeholder="اسم الشخص"></div>
+  ${phField(c?.phone||'','لرسالة الواتساب')}
+  <label for="d-amt">المبلغ</label>${amtChips('d-q',[[1000],[2000],[3000],[5000],[10000]],c?.amount??'')}
+  <input id="d-amt" inputmode="decimal" value="${esc(c?.amount??'')}" placeholder="أو اكتب مبلغًا آخر" style="margin-top:8px">
+  <label for="d-pur">الغرض <span class="opt">اختياري</span></label><input id="d-pur" maxlength="120" value="${esc(c?.purpose||'')}" placeholder="مثل: تجهيزات اجتماع الملتقى">
+  <label for="d-date">تاريخ الاستلام</label><input id="d-date" type="date" value="${esc(c?.date||TODAY)}">
+  <div class="acts"><button class="pri" data-a="save">${c?'حفظ':'تسجيل العهدة'}</button>${c?'<button class="danger" data-a="del">حذف العهدة</button>':''}<button data-a="close">إلغاء</button></div>`,async a=>{
+    if(a==='del'){const ref=db.doc('custody/'+c.id),old=strip(c);if(await write(()=>ref.delete())){toast(`حُذفت عهدة ${c.name}`,()=>write(()=>ref.set(old)));return true}return false}
+    if(a!=='save')return;
+    if(!who){toast('اختر الشخص اللي استلم العهدة');return false}
+    const name=who===OM?$('d-oname').value.trim():S.mem.get(who)?.name;if(!name){toast('اكتب اسم الشخص');return false}
+    const v=num($('d-amt').value);if(!(v>0)){toast('اختر المبلغ أو اكتبه');return false}
+    const pv=$('d-ph').value;if(phBad(pv)){toast('رقم الجوال غير صحيح، اكتبه مثل 05xxxxxxxx');return false}
+    const id=c?.id||uid('c'),doc={...(c?strip(c):{status:'open',spent:null,returned:null,closed:'',move:'',created:Date.now()}),member:who===OM?null:who,name,phone:ph(pv),amount:v,purpose:$('d-pur').value.trim(),date:$('d-date').value||TODAY};
+    if(!await write(()=>db.doc('custody/'+id).set(doc)))return false;
+    if(c){toast('حُفظت العهدة');return true}
+    waDlg('تم تسجيل العهدة ✅',`عهدة ${esc(name)} بمبلغ ${R(v)}. أرسل له هذي الرسالة:`,{...doc,id},cusMsg(doc));return false;
+  });
+  memOpts();
+  $('d-who').onclick=e=>{const b=e.target.closest('[data-mm]');if(!b)return;const prev=who&&who!==OM?S.mem.get(who)?.phone||'':'';who=who===b.dataset.mm?'':b.dataset.mm;memOpts();
+    const f=$('d-ph');if(who&&who!==OM){const m=S.mem.get(who);if(m?.phone&&(!f.value||f.value===prev))f.value=m.phone;else if(f.value===prev)f.value=''}if(who===OM)$('d-oname').focus()};
+  const q=$('d-q'),inp=$('d-amt');q.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;inp.value=b.dataset.q;q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};
+  inp.oninput=()=>q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.q===String(num(inp.value)))));
+}
+function settleDlg(c){
+  let g='';
+  const grps=()=>{$('d-grps').innerHTML=chipRow([...GROUPS,OTHER],g,'data-grp');$('d-why-box').hidden=g!==OTHER};
+  const upd=()=>{const s=num($('d-sp').value),el=$('d-res');$('d-grp-box').hidden=!(s>0);if(!(s>=0)){el.textContent='';el.classList.remove('warn');return}
+    const r=r2(c.amount-s);el.classList.toggle('warn',r<0);el.textContent=(s>0?`بينضاف مصروف ${R(s)} للصندوق. `:'ما بينضاف مصروف. ')+(r>0?`ويرجع للصندوق ${R(r)} من ${c.name}.`:r<0?`صرف أكثر من العهدة، والصندوق يرجّع له ${R(-r)}.`:'وصُرفت العهدة كاملة.')};
+  openDlg(`<h3>تسوية عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">العهدة ${R(c.amount)}${c.purpose?' — '+esc(c.purpose):''}، استلمها ${dL(c.date)}</p>
+  <label for="d-sp">كم صرف منها؟</label>${amtChips('d-q',[[c.amount,'صرفها كلها'],[0,'ما صرف شي']],'')}
+  <input id="d-sp" inputmode="decimal" placeholder="أو اكتب المبلغ اللي صرفه" style="margin-top:8px">
+  <p class="plan" id="d-res"></p>
+  <div id="d-grp-box" hidden>
+    <label id="d-grps-l">مجموعة المصروف <span class="opt req">مطلوب</span></label><div class="chips" id="d-grps" role="group" aria-labelledby="d-grps-l"></div>
+    <div id="d-why-box" hidden><label for="d-why">السبب</label><input id="d-why" maxlength="120" placeholder="اكتب سبب الصرف"></div>
+    <label for="d-desc">البيان <span class="opt">اختياري</span></label><input id="d-desc" maxlength="120" value="${esc('عهدة '+c.name+(c.purpose?': '+c.purpose:''))}">
+  </div>
+  <label for="d-date">تاريخ التسوية</label><input id="d-date" type="date" value="${TODAY}">
+  <div class="acts"><button class="pri" data-a="save">تسوية العهدة</button><button data-a="close">إلغاء</button></div>`,async a=>{
+    if(a!=='save')return;const s=num($('d-sp').value);
+    if(!(s>=0)){toast('اكتب كم صرف من العهدة');return false}
+    if(s>0&&!g){toast('اختر مجموعة المصروف');return false}
+    const reason=g===OTHER?$('d-why').value.trim():'';if(s>0&&g===OTHER&&!reason){toast('اكتب السبب');return false}
+    const date=$('d-date').value||TODAY,mid=s>0?uid('v'):'',ops=[];
+    const mv=s>0?{id:mid,kind:'out',amount:s,date,desc:$('d-desc').value.trim(),group:g,reason,member:null,from:'',created:Date.now()}:null;
+    const cu={...c,status:'closed',spent:s,returned:r2(c.amount-s),closed:date,move:mid};
+    if(mv)ops.push({op:'set',table:'moves',doc:mv});ops.push({op:'set',table:'custody',doc:cu});
+    if(!await write(async()=>{await api({op:'write',ops});if(mv)S.mov.set(mid,mv);S.cus.set(c.id,cu);later()}))return false;
+    waDlg('تمت تسوية العهدة ✅',`${mv?`انضاف مصروف ${R(s)} للصندوق. `:''}أرسل لـ${esc(c.name)} رسالة بالتسوية:`,cu,settleMsg(cu));return false;
+  });
+  grps();$('d-grps').onclick=e=>{const b=e.target.closest('[data-grp]');if(b){g=g===b.dataset.grp?'':b.dataset.grp;grps();if(g===OTHER)$('d-why').focus()}};
+  const q=$('d-q'),inp=$('d-sp');q.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;inp.value=b.dataset.q;q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));upd()};
+  inp.oninput=()=>{q.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.q===String(num(inp.value)))));upd()};
+}
+
 /* ---------- ledger ---------- */
 function ledger(){
   const E=[],o=+S.set.opening||0;
@@ -819,6 +962,11 @@ const REPS=[
     if(all){let i=0,o=0;for(const e of E){i+=e.i;o+=e.o}return{title:'كشف حساب الصندوق كامل',head,rows:E.map(row),foot:['','المجموع',r2(i),r2(o),r2(i-o)],money:[2,3,4]}}
     const s=String(y),before=E.filter(e=>e.d<s),inY=E.filter(e=>e.d.startsWith(s+'-')),carry=before.length?r2(before[before.length-1].b):0;let i=0,o=0;for(const e of inY){i+=e.i;o+=e.o}
     return{title:`كشف حساب الصندوق لسنة ${Y(y)}`,head,rows:[['',`رصيد منقول من ${Y(y-1)}`,'','',carry],...inY.map(row)],foot:['','المجموع',r2(i),r2(o),r2(carry+i-o)],money:[2,3,4]}}},
+  {id:'cus',name:'العهد',desc:'كل عهدة: لمن، وكم، والغرض، وكم صرف منها، وكم رجع للصندوق.',per:'yearall',build({y,all}){
+    const L=[...S.cus.values()].filter(c=>all||String(c.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0,ts=0,tr=0;
+    const rows=L.map(c=>{ta+=+c.amount||0;if(c.status==='closed'){ts+=+c.spent||0;tr+=+c.returned||0}
+      return[c.date||'',c.name||'',c.phone||'',c.purpose||'',r2(+c.amount||0),c.status==='closed'?'مسوّاة':'مفتوحة',c.status==='closed'?r2(+c.spent||0):'',c.status==='closed'?r2(+c.returned||0):'',c.closed||'']});
+    return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','الغرض','المبلغ','الحالة','المصروف','المُعاد','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),'',r2(ts),r2(tr),''],money:[4,6,7],empty:'ما فيه عهد.'}}},
   {id:'stmt',name:'كشف حساب عضو',desc:'كل أشهر اشتراك العضو: المطلوب والمدفوع وحالة كل شهر.',per:'member',build({mid}){
     const m=S.mem.get(mid)||mems()[0];if(!m)return{title:'كشف حساب عضو',head:['الشهر'],rows:[],money:[]};
     const amt=+m.amount||0,start=m.start||CUR;let last=CUR;for(const p of S.pay.values())if(p.member===m.id&&p.month>last)last=p.month;
@@ -946,7 +1094,7 @@ async function api(body){
   return j;
 }
 const ERR={dup_phone:'هذا الرقم مسجّل لعضو ثاني',dup_user:'الجوال أو الإيميل مستخدم لحساب ثاني',forbidden:'ما عندك صلاحية لهذا التعديل',weak_password:'كلمة السر لازم تكون ٦ أحرف أو أكثر',need_email:'الإيميل مطلوب',last_dev:'ما تقدر تحذف حسابك أو تغيّر دورك',bad_request:'البيانات ناقصة أو غير صحيحة'};
-const KEY={members:'mem',payments:'pay',moves:'mov'};
+const KEY={members:'mem',payments:'pay',moves:'mov',custody:'cus'};
 function docRef(path){
   const[c,id]=path.split('/');
   return{id,path,
@@ -1026,7 +1174,7 @@ function pwDlg(){
 $('ab-pw').addEventListener('click',pwDlg);
 $('ab-out').addEventListener('click',()=>logout('سجّلت خروجك'));
 function logout(msg){
-  setToken('');S.role=null;S.me=null;S.agg=null;S.set={};for(const k of['mem','pay','mov','users'])S[k]=new Map();S.seen={};S.ok={};S.dirty=false;
+  setToken('');S.role=null;S.me=null;S.agg=null;S.set={};for(const k of['mem','pay','mov','users','cus'])S[k]=new Map();S.seen={};S.ok={};S.dirty=false;
   if(dlg.open)closeDlg();if($('movdlg').open)$('movdlg').close();
   resetLogin();note('');applyMode();render();$('l-msg').textContent=msg||'';
 }
@@ -1038,7 +1186,7 @@ function applyMode(){
 }
 
 /* ---------- tabs ---------- */
-const ALLOW={dev:['grid','mem','inc','exp','led','rep','set'],manager:['grid','mem','inc','exp','led','rep'],member:['grid','exp','sum','rep']};
+const ALLOW={dev:['grid','mem','inc','exp','cus','led','rep','set'],manager:['grid','mem','inc','exp','cus','led','rep'],member:['grid','exp','sum','rep']};
 const tabs=document.querySelectorAll('.tabs button');
 function show(t){
   const ok=ALLOW[S.role]||ALLOW.member;if(!ok.includes(t))t='grid';
@@ -1048,7 +1196,7 @@ function show(t){
 }
 tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.t)));
 document.querySelectorAll('[data-y]').forEach(b=>b.addEventListener('click',()=>{S.year+=+b.dataset.y;render()}));
-function render(){document.querySelectorAll('.yl').forEach(e=>e.textContent=Y(S.year));renderTop();renderGrid();renderMine();renderMem();renderList('in');renderList('out');renderLed();renderSum();renderRep();renderUsers();renderChips()}
+function render(){document.querySelectorAll('.yl').forEach(e=>e.textContent=Y(S.year));renderTop();renderGrid();renderMine();renderMem();renderList('in');renderList('out');renderLed();renderCus();renderSum();renderRep();renderUsers();renderChips()}
 let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 
 /* ---------- data ---------- */
@@ -1058,8 +1206,8 @@ async function load(){
   if(loading||!TOKEN)return;loading=true;
   try{
     const j=await api({op:'data'}),first=!S.role;
-    S.role=j.me?.role||null;S.me=j.me||null;S.set=j.set||{};S.agg=j.agg||null;
-    for(const[k,a]of[['mem',j.mem],['pay',j.pay],['mov',j.mov],['users',j.users]])S[k]=new Map((a||[]).map(x=>[x.id,x]));
+    S.role=j.me?.role||null;S.me=j.me||null;S.set=j.set||{};S.agg=j.agg||null;S.apiV=j.v||3;
+    for(const[k,a]of[['mem',j.mem],['pay',j.pay],['mov',j.mov],['users',j.users],['cus',j.cus]])S[k]=new Map((a||[]).map(x=>[x.id,x]));
     S.seen={set:1,mem:1,pay:1,mov:1};S.ok={set:1,mem:1,pay:1,mov:1};S.loadedAt=Date.now();note('');fillSet();applyMode();
     if(first){let t='grid';try{t=sessionStorage.getItem('fund-tab')||'grid'}catch{}show(t)}
     render();if(first&&S.hi){toast(S.hi);S.hi=''}

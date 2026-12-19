@@ -1,6 +1,6 @@
 /**
  * صندوق ملتقى الأقارب — الجسر بين الموقع وجدول Google Sheets.
- * الإصدار ٣: الأدوار وتسجيل الدخول، وتقارير الأعضاء، والإعدادات للمبرمج فقط.
+ * الإصدار ٤: الأدوار وتسجيل الدخول، وتقارير الأعضاء، والإعدادات للمبرمج فقط، والعهد.
  *
  * بعد لصق هذا الكود:
  *   ١. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 3;
+const VERSION = 4;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -31,6 +31,11 @@ const TABLES = {
     cols: ['id', 'kind', 'amount', 'date', 'desc', 'group', 'reason', 'member', 'from', 'created'],
     head: ['المعرّف', 'النوع', 'المبلغ', 'التاريخ', 'البيان', 'المجموعة', 'السبب', 'معرّف العضو', 'من', 'وقت التسجيل']
   },
+  custody: {
+    sheet: 'العهد',
+    cols: ['id', 'member', 'name', 'phone', 'amount', 'purpose', 'date', 'status', 'spent', 'returned', 'closed', 'move', 'created'],
+    head: ['المعرّف', 'معرّف العضو', 'الاسم', 'الجوال', 'المبلغ', 'الغرض', 'تاريخ الاستلام', 'الحالة', 'المصروف', 'المُعاد', 'تاريخ التسوية', 'معرّف المصروف', 'وقت التسجيل']
+  },
   users: {
     sheet: 'المستخدمون',
     cols: ['id', 'role', 'name', 'phone', 'email', 'hash', 'salt', 'created'],
@@ -42,18 +47,20 @@ const SETTINGS = {
   keys: ['name', 'def', 'opening', 'openDate', 'bank', 'bankDate'],
   labels: ['اسم الصندوق', 'المبلغ الشهري المعتاد', 'الرصيد الافتتاحي', 'تاريخ الرصيد الافتتاحي', 'رصيد البنك', 'تاريخ رصيد البنك']
 };
-const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank'];
+const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank', 'spent', 'returned'];
 const MONTH_COLS = ['start', 'end', 'month'];
-const DATE_COLS = ['date', 'openDate', 'bankDate'];
+const DATE_COLS = ['date', 'openDate', 'bankDate', 'closed'];
 const KIND_TO_SHEET = { in: 'دخل', out: 'خرج' };
 const KIND_FROM_SHEET = { 'دخل': 'in', 'خرج': 'out', in: 'in', out: 'out' };
+const STATUS_TO_SHEET = { open: 'مفتوحة', closed: 'مسوّاة' };
+const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'مسوّاة': 'closed', 'مسواة': 'closed', open: 'open', closed: 'closed' };
 const ROLE_TO_SHEET = { dev: 'مبرمج تقني', manager: 'مدير الصندوق' };
 const ROLE_FROM_SHEET = { 'مبرمج تقني': 'dev', 'المبرمج التقني': 'dev', 'مدير الصندوق': 'manager', dev: 'dev', manager: 'manager' };
 
 /* ---------- تشغيل لأول مرة ---------- */
 
 function setup() {
-  ['members', 'payments', 'moves', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
+  ['members', 'payments', 'moves', 'custody', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
   secret_();
   ensureDev_();
   MailApp.getRemainingDailyQuota();
@@ -270,10 +277,11 @@ function withLock_(fn) {
 
 function data_(who) {
   const set = readSettings_(), mem = readTable_('members'), pay = readTable_('payments'), mov = readTable_('moves');
-  const me = { role: who.role, name: who.name, id: who.id };
+  const me = { role: who.role, name: who.name, id: who.id }, cus = readTable_('custody');
   if (who.role === 'member') {
     return {
-      ok: true, at: Date.now(), me: me,
+      ok: true, v: VERSION, at: Date.now(), me: me,
+      cus: cus.filter(function (c) { return c.member === who.id; }),
       set: { name: set.name || '' },
       mem: mem.filter(function (m) { return m.id === who.id; }),
       pay: pay.filter(function (p) { return p.member === who.id; }),
@@ -283,7 +291,7 @@ function data_(who) {
       agg: agg_(set, mem, pay, mov)
     };
   }
-  const o = { ok: true, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov };
+  const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov, cus: cus };
   if (who.role === 'dev') {
     o.users = readTable_('users').map(function (u) {
       return { id: u.id, role: u.role, name: u.name, phone: u.phone, email: u.email, created: u.created };
@@ -434,6 +442,7 @@ function fromCell_(col, v) {
   if (NUMBER_COLS.indexOf(col) >= 0) return v === '' || v === null ? null : Number(v);
   if (col === 'kind') return KIND_FROM_SHEET[String(v).trim()] || 'out';
   if (col === 'role') return ROLE_FROM_SHEET[String(v).trim()] || 'manager';
+  if (col === 'status') return STATUS_FROM_SHEET[String(v).trim()] || 'open';
   if (col === 'phone') return phone_(v);
   if ((col === 'end' || col === 'member') && (v === '' || v === null)) return null;
   return v === null ? '' : String(v);
@@ -443,6 +452,7 @@ function toCell_(col, v) {
   if (v === undefined || v === null) return '';
   if (col === 'kind') return KIND_TO_SHEET[v] || v;
   if (col === 'role') return ROLE_TO_SHEET[v] || v;
+  if (col === 'status') return STATUS_TO_SHEET[v] || v;
   if (NUMBER_COLS.indexOf(col) >= 0) return Number(v);
   return String(v);
 }

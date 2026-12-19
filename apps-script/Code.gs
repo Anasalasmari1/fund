@@ -1,0 +1,502 @@
+/**
+ * صندوق ملتقى الأقارب — الجسر بين الموقع وجدول Google Sheets.
+ * الإصدار ٢: الأدوار وتسجيل الدخول.
+ *
+ * بعد لصق هذا الكود:
+ *   ١. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
+ *   ٢. نشر ← إدارة عمليات النشر ← ✏️ ← الإصدار: إصدار جديد ← نشر. (الرابط ما يتغير)
+ *
+ * الأدوار:
+ *   - المبرمج التقني (dev): صاحب الشيت، يدخل بإيميله وكلمة السر (أول مرة = LEADER_PASSWORD).
+ *   - مدير الصندوق (manager): يضيفه المبرمج من الموقع، يدخل بجواله أو إيميله وكلمة السر.
+ *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
+ */
+
+const VERSION = 2;
+const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
+
+const TABLES = {
+  members: {
+    sheet: 'الأعضاء',
+    cols: ['id', 'name', 'amount', 'start', 'end', 'note', 'created', 'phone'],
+    head: ['المعرّف', 'الاسم', 'المبلغ الشهري', 'بداية الاشتراك', 'نهاية الاشتراك', 'ملاحظة', 'الترتيب', 'الجوال']
+  },
+  payments: {
+    sheet: 'الدفعات',
+    cols: ['id', 'member', 'memberName', 'month', 'amount', 'due', 'note', 'src', 'at'],
+    head: ['المعرّف', 'معرّف العضو', 'اسم العضو', 'الشهر', 'المبلغ', 'المطلوب', 'ملاحظة', 'المصدر', 'وقت التسجيل']
+  },
+  moves: {
+    sheet: 'الحركات',
+    cols: ['id', 'kind', 'amount', 'date', 'desc', 'group', 'reason', 'member', 'from', 'created'],
+    head: ['المعرّف', 'النوع', 'المبلغ', 'التاريخ', 'البيان', 'المجموعة', 'السبب', 'معرّف العضو', 'من', 'وقت التسجيل']
+  },
+  users: {
+    sheet: 'المستخدمون',
+    cols: ['id', 'role', 'name', 'phone', 'email', 'hash', 'salt', 'created'],
+    head: ['المعرّف', 'الدور', 'الاسم', 'الجوال', 'الإيميل', 'كلمة السر (مشفّرة)', 'الملح', 'وقت الإضافة']
+  }
+};
+const SETTINGS = {
+  sheet: 'الإعدادات',
+  keys: ['name', 'def', 'opening', 'openDate', 'bank', 'bankDate'],
+  labels: ['اسم الصندوق', 'المبلغ الشهري المعتاد', 'الرصيد الافتتاحي', 'تاريخ الرصيد الافتتاحي', 'رصيد البنك', 'تاريخ رصيد البنك']
+};
+const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank'];
+const MONTH_COLS = ['start', 'end', 'month'];
+const DATE_COLS = ['date', 'openDate', 'bankDate'];
+const KIND_TO_SHEET = { in: 'دخل', out: 'خرج' };
+const KIND_FROM_SHEET = { 'دخل': 'in', 'خرج': 'out', in: 'in', out: 'out' };
+const ROLE_TO_SHEET = { dev: 'مبرمج تقني', manager: 'مدير الصندوق' };
+const ROLE_FROM_SHEET = { 'مبرمج تقني': 'dev', 'المبرمج التقني': 'dev', 'مدير الصندوق': 'manager', dev: 'dev', manager: 'manager' };
+
+/* ---------- تشغيل لأول مرة ---------- */
+
+function setup() {
+  ['members', 'payments', 'moves', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
+  secret_();
+  ensureDev_();
+  MailApp.getRemainingDailyQuota();
+  const dev = readTable_('users').filter(function (u) { return u.role === 'dev'; })[0];
+  Logger.log(dev
+    ? 'تم ✅ تدخل الموقع بالإيميل ' + dev.email + ' وبنفس كلمة السر اللي في LEADER_PASSWORD.'
+    : 'تنبيه: أضف خاصية LEADER_PASSWORD في إعدادات المشروع، ثم شغّل setup مرة ثانية.');
+}
+
+/* ---------- web app ---------- */
+
+function doGet() {
+  return out_({ ok: true, v: VERSION, name: readSettings_().name || '' });
+}
+
+function doPost(e) {
+  let req;
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
+  catch (err) { return out_({ ok: false, code: 'bad_request' }); }
+  try {
+    switch (req.op) {
+      case 'ping': return out_({ ok: true, v: VERSION, name: readSettings_().name || '' });
+      case 'login': return out_(login_(req));
+      case 'forgot': return out_(forgot_(req));
+      case 'reset': return out_(reset_(req));
+    }
+    const who = auth_(req.token);
+    if (!who) return out_({ ok: false, code: 'auth' });
+    if (req.op === 'data') return out_(data_(who));
+    if (req.op === 'passwd') return out_(passwd_(who, req));
+    if (req.op === 'write') {
+      if (who.role === 'member') fail_('forbidden');
+      return out_(withLock_(function () {
+        (req.ops || []).forEach(function (op) { applyOp_(op, who); });
+        return { ok: true };
+      }));
+    }
+    return out_({ ok: false, code: 'bad_request' });
+  } catch (err) {
+    return out_({ ok: false, code: err.code || 'error', message: String(err && err.message || err) });
+  }
+}
+
+/* ---------- تسجيل الدخول ---------- */
+
+function login_(req) {
+  const id = String(req.login || '').trim();
+  if (!id) fail_('bad_request');
+  ensureDev_();
+  const u = findStaff_(id);
+  if (u) {
+    if (!req.password) return { ok: false, code: 'need_password', name: u.name };
+    if (!checkPw_(u, req.password)) { Utilities.sleep(900); return { ok: false, code: 'bad_password' }; }
+    return session_(u.role, u, STAFF_DAYS);
+  }
+  const ph = isEmail_(id) ? '' : phone_(id);
+  const m = ph ? readTable_('members').filter(function (x) { return x.phone && x.phone === ph; })[0] : null;
+  if (!m) { Utilities.sleep(700); return { ok: false, code: 'not_found' }; }
+  return session_('member', m, MEMBER_DAYS);
+}
+
+function forgot_(req) {
+  const u = findStaff_(req.login);
+  if (!u) { Utilities.sleep(600); return { ok: false, code: 'not_found' }; }
+  if (!u.email) return { ok: false, code: 'no_email' };
+  const C = CacheService.getScriptCache(), k = 'rc:' + u.id, prev = C.get(k);
+  if (prev) {
+    const o = JSON.parse(prev);
+    if (Date.now() - o.t < 60000) return { ok: true, to: mask_(u.email) };
+  }
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  C.put(k, JSON.stringify({ c: code, n: 0, t: Date.now() }), CODE_MINUTES * 60);
+  const fund = readSettings_().name || 'صندوق العائلة';
+  MailApp.sendEmail({
+    to: u.email,
+    subject: 'رمز استعادة كلمة السر — ' + fund,
+    name: fund,
+    body: 'رمز استعادة كلمة السر: ' + code + '\nالرمز صالح لمدة ' + CODE_MINUTES + ' دقيقة.',
+    htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.7">' +
+      'أهلًا ' + html_(u.name) + '،<br><br>رمز استعادة كلمة السر في موقع ' + html_(fund) + ':<br>' +
+      '<b style="font-size:30px;letter-spacing:6px">' + code + '</b><br><br>' +
+      'الرمز صالح لمدة ' + CODE_MINUTES + ' دقيقة. إذا ما طلبت استعادة كلمة السر، تجاهل هذي الرسالة.</div>'
+  });
+  return { ok: true, to: mask_(u.email) };
+}
+
+function reset_(req) {
+  const u = findStaff_(req.login);
+  if (!u) return { ok: false, code: 'not_found' };
+  const C = CacheService.getScriptCache(), k = 'rc:' + u.id, raw = C.get(k);
+  if (!raw) return { ok: false, code: 'code_expired' };
+  const o = JSON.parse(raw);
+  if (o.n >= 5) { C.remove(k); return { ok: false, code: 'code_expired' }; }
+  if (String(req.code || '').replace(/\D/g, '') !== o.c) {
+    o.n++; C.put(k, JSON.stringify(o), CODE_MINUTES * 60); Utilities.sleep(700);
+    return { ok: false, code: 'bad_code' };
+  }
+  if (String(req.password || '').length < 6) return { ok: false, code: 'weak_password' };
+  withLock_(function () { setPw_(u, String(req.password)); upsert_('users', u); });
+  C.remove(k);
+  return session_(u.role, u, STAFF_DAYS);
+}
+
+function passwd_(who, req) {
+  if (who.role === 'member') fail_('forbidden');
+  const u = who.rec;
+  if (!checkPw_(u, req.old)) { Utilities.sleep(900); return { ok: false, code: 'bad_password' }; }
+  if (String(req.password || '').length < 6) return { ok: false, code: 'weak_password' };
+  withLock_(function () { setPw_(u, String(req.password)); upsert_('users', u); });
+  return session_(u.role, u, STAFF_DAYS);
+}
+
+function findStaff_(login) {
+  const id = String(login || '').trim();
+  if (!id) return null;
+  const users = readTable_('users');
+  if (isEmail_(id)) {
+    const e = id.toLowerCase();
+    return users.filter(function (u) { return String(u.email).toLowerCase() === e; })[0] || null;
+  }
+  const ph = phone_(id);
+  if (!ph) return null;
+  return users.filter(function (u) { return u.phone && u.phone === ph; })[0] || null;
+}
+
+function ensureDev_() {
+  if (readTable_('users').some(function (u) { return u.role === 'dev'; })) return;
+  const pw = PropertiesService.getScriptProperties().getProperty('LEADER_PASSWORD');
+  let email = '';
+  try { email = Session.getEffectiveUser().getEmail(); } catch (e) {}
+  if (!pw || !email) return;
+  withLock_(function () {
+    if (readTable_('users').some(function (u) { return u.role === 'dev'; })) return;
+    const u = { id: 'u' + Date.now().toString(36), role: 'dev', name: 'أنس', phone: '', email: email.toLowerCase(), created: Date.now() };
+    setPw_(u, pw);
+    upsert_('users', u);
+  });
+}
+
+/* ---------- الجلسات وكلمات السر ---------- */
+
+function session_(role, rec, days) {
+  const p = { r: role, u: rec.id, x: Date.now() + days * 864e5, k: stamp_(role, rec) };
+  const body = Utilities.base64EncodeWebSafe(JSON.stringify(p));
+  return { ok: true, token: body + '.' + sign_(body), role: role, name: rec.name };
+}
+
+function auth_(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 2 || sign_(parts[0]) !== parts[1]) return null;
+  let p;
+  try { p = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString()); }
+  catch (e) { return null; }
+  if (!p || !(p.x > Date.now())) return null;
+  if (p.r === 'member') {
+    const m = readTable_('members').filter(function (x) { return x.id === p.u; })[0];
+    if (!m || !m.phone || stamp_('member', m) !== p.k) return null;
+    return { role: 'member', id: m.id, name: m.name, rec: m };
+  }
+  const u = readTable_('users').filter(function (x) { return x.id === p.u; })[0];
+  if (!u || stamp_(u.role, u) !== p.k) return null;
+  return { role: u.role, id: u.id, name: u.name, rec: u };
+}
+
+function stamp_(role, rec) {
+  if (role === 'member') return hex_(digest_('m|' + rec.phone)).slice(0, 12);
+  return String(rec.salt || '').slice(0, 12);
+}
+
+function secret_() {
+  const P = PropertiesService.getScriptProperties();
+  let s = P.getProperty('TOKEN_SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); P.setProperty('TOKEN_SECRET', s); }
+  return s;
+}
+
+function sign_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, secret_())); }
+function digest_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8); }
+function hex_(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+
+function hash_(pw, salt) {
+  let h = hex_(digest_(salt + '|' + pw));
+  for (let i = 0; i < 300; i++) h = hex_(digest_(h + salt));
+  return h;
+}
+function setPw_(u, pw) { u.salt = Utilities.getUuid().replace(/-/g, ''); u.hash = hash_(pw, u.salt); }
+function checkPw_(u, pw) { return !!(u.hash && u.salt && pw) && hash_(String(pw), u.salt) === u.hash; }
+
+function isEmail_(s) { return String(s).indexOf('@') > 0; }
+function phone_(s) {
+  let d = String(s == null ? '' : s)
+    .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); })
+    .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 1776); })
+    .replace(/\D/g, '');
+  if (!d) return '';
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  if (d.indexOf('966') === 0) d = '0' + d.slice(3);
+  if (d.length === 9 && d.charAt(0) === '5') d = '0' + d;
+  return d.length >= 8 ? d : '';
+}
+function mask_(e) {
+  const p = String(e).split('@');
+  return p[0].slice(0, 2) + '•••@' + (p[1] || '');
+}
+function html_(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function fail_(code, msg) { const e = new Error(msg || code); e.code = code; throw e; }
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { try { lock.releaseLock(); } catch (_) {} }
+}
+
+/* ---------- البيانات حسب الدور ---------- */
+
+function data_(who) {
+  const set = readSettings_(), mem = readTable_('members'), pay = readTable_('payments'), mov = readTable_('moves');
+  const me = { role: who.role, name: who.name, id: who.id };
+  if (who.role === 'member') {
+    return {
+      ok: true, at: Date.now(), me: me,
+      set: { name: set.name || '' },
+      mem: mem.filter(function (m) { return m.id === who.id; }),
+      pay: pay.filter(function (p) { return p.member === who.id; }),
+      mov: mov.filter(function (v) { return v.kind === 'out'; }).map(function (v) {
+        return { id: v.id, kind: 'out', amount: v.amount, date: v.date, desc: v.desc, group: v.group, reason: v.reason, created: v.created };
+      }),
+      agg: agg_(set, mem, pay, mov)
+    };
+  }
+  const o = { ok: true, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov };
+  if (who.role === 'dev') {
+    o.users = readTable_('users').map(function (u) {
+      return { id: u.id, role: u.role, name: u.name, phone: u.phone, email: u.email, created: u.created };
+    });
+  }
+  return o;
+}
+
+/** الأرقام الإجمالية للعضو، بنفس حسابات الموقع. */
+function agg_(set, mem, pay, mov) {
+  const CUR = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM'), cy = +CUR.slice(0, 4), LAST = prevYM_(CUR);
+  const P = {};
+  pay.forEach(function (p) { P[p.member + '~' + p.month] = p; });
+  const od = set.openDate || '', op = +set.opening || 0, yOf = function (s) { return +String(s || '').slice(0, 4) || 0; };
+  let minY = cy, maxY = cy;
+  if (od) minY = Math.min(minY, yOf(od));
+  pay.forEach(function (p) { const y = yOf(p.month); if (y > 1900) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); } });
+  mov.forEach(function (v) { const y = yOf(v.date); if (y > 1900) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); } });
+  const years = {};
+  for (let y = minY; y <= maxY; y++) {
+    const e = y + '-12-31';
+    let b = (!od || od <= e) ? op : 0;
+    pay.forEach(function (p) { if (String(p.month) + '-01' <= e) b += +p.amount || 0; });
+    mov.forEach(function (v) { if ((v.date || '') <= e) b += (v.kind === 'in' ? 1 : -1) * (+v.amount || 0); });
+    years[y] = { open: od && yOf(od) === y ? op : 0, sub: 0, other: 0, out: 0, end: r2_(b) };
+  }
+  pay.forEach(function (p) { const Y = years[yOf(p.month)]; if (Y) Y.sub += +p.amount || 0; });
+  mov.forEach(function (v) {
+    const Y = years[yOf(v.date)];
+    if (Y) { if (v.kind === 'in') Y.other += +v.amount || 0; else Y.out += +v.amount || 0; }
+  });
+  Object.keys(years).forEach(function (y) { ['sub', 'other', 'out'].forEach(function (k) { years[y][k] = r2_(years[y][k]); }); });
+  let adv = 0, act = 0, paid = 0, got = 0, owed = 0, who = 0;
+  pay.forEach(function (p) {
+    if (String(p.month) > cy + '-12') adv += +p.amount || 0;
+    if (p.month === CUR) got += +p.amount || 0;
+  });
+  mem.forEach(function (m) {
+    const amt = +m.amount || 0, start = m.start || CUR;
+    if (start <= CUR && (!m.end || m.end >= CUR)) {
+      act++;
+      const p = P[m.id + '~' + CUR];
+      if (p && (+p.amount || 0) >= (p.due != null ? +p.due : amt)) paid++;
+    }
+    const end = m.end && m.end < LAST ? m.end : LAST;
+    let o = 0;
+    for (let ym = start, i = 0; ym <= end && i < 600; ym = nextYM_(ym), i++) {
+      const p = P[m.id + '~' + ym], d = p && p.due != null ? +p.due : amt, pd = p ? +p.amount || 0 : 0;
+      if (pd < d) o += d - pd;
+    }
+    owed += o;
+    if (o > 0) who++;
+  });
+  return { cur: CUR, years: years, adv: r2_(adv), act: act, paid: paid, got: r2_(got), owed: r2_(owed), who: who, members: mem.length };
+}
+
+function r2_(n) { return Math.round(n * 100) / 100; }
+function pad_(n) { return (n < 10 ? '0' : '') + n; }
+function nextYM_(ym) { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return y + '-' + pad_(m); }
+function prevYM_(ym) { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + '-' + pad_(m); }
+
+/* ---------- التعديلات (المدير والمبرمج) ---------- */
+
+function applyOp_(op, who) {
+  if (op.op === 'settings') return writeSettings_(op.doc || {});
+  if (op.op === 'user') return saveUser_(op.doc || {}, who);
+  if (op.op === 'userdel') return delUser_(op.id, who);
+  if (!TABLES[op.table] || op.table === 'users') fail_('bad_request', 'unknown table');
+  if (op.op === 'set') {
+    const doc = op.doc || {};
+    if (op.table === 'members') {
+      doc.phone = phone_(doc.phone);
+      if (doc.phone && readTable_('members').some(function (m) { return m.id !== doc.id && m.phone === doc.phone; })) fail_('dup_phone');
+    }
+    return upsert_(op.table, doc);
+  }
+  if (op.op === 'del') return remove_(op.table, op.id);
+  fail_('bad_request', 'unknown op');
+}
+
+function saveUser_(doc, who) {
+  if (who.role !== 'dev') fail_('forbidden');
+  const users = readTable_('users'), old = users.filter(function (u) { return u.id === doc.id; })[0];
+  const u = old || { id: String(doc.id || ('u' + Date.now().toString(36))), created: Date.now() };
+  u.role = ROLE_TO_SHEET[doc.role] ? doc.role : 'manager';
+  u.name = String(doc.name || '').trim().slice(0, 80);
+  u.phone = phone_(doc.phone);
+  u.email = String(doc.email || '').trim().toLowerCase();
+  if (!u.name) fail_('bad_request');
+  if (!isEmail_(u.email)) fail_('need_email');
+  if (old && old.id === who.id && u.role !== 'dev') fail_('last_dev');
+  if (users.some(function (x) { return x.id !== u.id && (x.email === u.email || (u.phone && x.phone === u.phone)); })) fail_('dup_user');
+  if (doc.password) {
+    if (String(doc.password).length < 6) fail_('weak_password');
+    setPw_(u, String(doc.password));
+  } else if (!old) fail_('weak_password');
+  upsert_('users', u);
+}
+
+function delUser_(id, who) {
+  if (who.role !== 'dev') fail_('forbidden');
+  if (id === who.id) fail_('last_dev');
+  remove_('users', id);
+}
+
+/* ---------- الشيت ---------- */
+
+function sheet_(t) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(t.sheet);
+  if (!sh) {
+    sh = ss.insertSheet(t.sheet);
+    sh.setRightToLeft(true);
+    sh.setFrozenRows(1);
+  }
+  if (sh.getLastColumn() < t.head.length || String(sh.getRange(1, 1).getValue()).trim() === '') {
+    sh.getRange(1, 1, 1, t.head.length).setValues([t.head]).setFontWeight('bold');
+  }
+  return sh;
+}
+
+function tz_() { return SpreadsheetApp.getActive().getSpreadsheetTimeZone(); }
+
+function fromCell_(col, v) {
+  if (v instanceof Date) {
+    if (MONTH_COLS.indexOf(col) >= 0) return Utilities.formatDate(v, tz_(), 'yyyy-MM');
+    if (DATE_COLS.indexOf(col) >= 0) return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd');
+    return v.getTime();
+  }
+  if (NUMBER_COLS.indexOf(col) >= 0) return v === '' || v === null ? null : Number(v);
+  if (col === 'kind') return KIND_FROM_SHEET[String(v).trim()] || 'out';
+  if (col === 'role') return ROLE_FROM_SHEET[String(v).trim()] || 'manager';
+  if (col === 'phone') return phone_(v);
+  if ((col === 'end' || col === 'member') && (v === '' || v === null)) return null;
+  return v === null ? '' : String(v);
+}
+
+function toCell_(col, v) {
+  if (v === undefined || v === null) return '';
+  if (col === 'kind') return KIND_TO_SHEET[v] || v;
+  if (col === 'role') return ROLE_TO_SHEET[v] || v;
+  if (NUMBER_COLS.indexOf(col) >= 0) return Number(v);
+  return String(v);
+}
+
+function formats_(cols) {
+  return [cols.map(function (c) { return NUMBER_COLS.indexOf(c) >= 0 ? 'General' : '@'; })];
+}
+
+function readTable_(key) {
+  const t = TABLES[key], sh = sheet_(t), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, t.cols.length).getValues()
+    .filter(function (r) { return String(r[0]).trim() !== ''; })
+    .map(function (r) {
+      const o = {};
+      t.cols.forEach(function (c, i) { o[c] = fromCell_(c, r[i]); });
+      if (key === 'payments') delete o.memberName;
+      return o;
+    });
+}
+
+function rowOf_(sh, id) {
+  const n = sh.getLastRow();
+  if (n < 2) return -1;
+  const ids = sh.getRange(2, 1, n - 1, 1).getDisplayValues();
+  for (let i = 0; i < ids.length; i++) if (ids[i][0] === String(id)) return i + 2;
+  return -1;
+}
+
+function upsert_(key, doc) {
+  const t = TABLES[key], sh = sheet_(t);
+  if (!doc.id) fail_('bad_request', 'missing id');
+  const values = [t.cols.map(function (c) { return toCell_(c, doc[c]); })];
+  let r = rowOf_(sh, doc.id);
+  if (r < 0) r = sh.getLastRow() + 1;
+  sh.getRange(r, 1, 1, t.cols.length).setNumberFormats(formats_(t.cols)).setValues(values);
+}
+
+function remove_(key, id) {
+  const sh = sheet_(TABLES[key]), r = rowOf_(sh, id);
+  if (r > 0) sh.deleteRow(r);
+}
+
+function settingsSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SETTINGS.sheet);
+  if (!sh) {
+    sh = ss.insertSheet(SETTINGS.sheet);
+    sh.setRightToLeft(true);
+    sh.getRange(1, 1, 1, 3).setValues([['المفتاح', 'القيمة', 'الوصف']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function readSettings_() {
+  const sh = settingsSheet_(), n = sh.getLastRow(), o = {};
+  if (n < 2) return o;
+  sh.getRange(2, 1, n - 1, 2).getValues().forEach(function (r) {
+    const k = String(r[0]).trim();
+    if (SETTINGS.keys.indexOf(k) >= 0) o[k] = fromCell_(k, r[1]);
+  });
+  return o;
+}
+
+function writeSettings_(doc) {
+  const sh = settingsSheet_();
+  const rows = SETTINGS.keys.map(function (k, i) { return [k, toCell_(k, doc[k]), SETTINGS.labels[i]]; });
+  const fmts = SETTINGS.keys.map(function (k) { return ['@', NUMBER_COLS.indexOf(k) >= 0 ? 'General' : '@', '@']; });
+  sh.getRange(2, 1, rows.length, 3).setNumberFormats(fmts).setValues(rows);
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

@@ -104,6 +104,7 @@ body.cusmode #figs,body.cusmode #nav,body.cusmode #abar,body.cusmode #login,body
 h4.ch{margin:18px 0 0;font-size:16px}
 #dlg .cfig b{font-size:16px}
 #dlg:has(.cfig){width:min(600px,calc(100vw - 32px))}
+.apv{margin-top:14px;border-color:var(--acc)}.apv h3{color:var(--accT)}
 .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .filebox{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.filebox .linkb{margin:0}
 .ci .fbtn{min-height:34px;padding:2px 10px;font-size:13px}
@@ -134,6 +135,10 @@ a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
     <div id="cp-notify" style="margin-top:16px"></div>
     <h3 style="margin-top:22px">المصروفات اللي سجّلتها</h3>
     <div id="cp-list" class="citems"></div>
+    <div id="cp-hand-box" class="plan" style="margin-top:18px" hidden>
+      <b>خلصت من العهدة؟</b><br>لما تخلّص الصرف وتسجّل كل المصروفات، سلّم العهدة عشان يعتمد المدير التسوية.
+      <div class="acts" style="margin-top:10px"><button type="button" class="pri" id="cp-hand">تسليم العهدة</button></div>
+    </div>
     <p class="mute small">المصروفات تنخصم من الصندوق بعد ما يعتمدها مدير الصندوق. وتقدر تعدّل أو تحذف أي مصروف قبل اعتماده.</p>
     <p class="small"><a id="cp-home" href="./" style="color:var(--accT)">الدخول للموقع</a></p>
   </div>
@@ -285,8 +290,9 @@ main>section{padding-block:26px 48px}
     <h2>العهد</h2>
     <button id="add-cus" class="pri" type="button">+ عهدة جديدة</button>
   </div>
-  <p class="hint">لما تعطي أحد مبلغ من الصندوق يصرف منه، سجّله هنا كعهدة، وأرسل له رسالة واتساب بضغطة زر. ولما يخلّص، اضغط «تسوية» واكتب كم صرف: ينضاف المصروف للصندوق، ويوضح لك كم يرجع.</p>
-  <p class="plan warn" id="cus-old" hidden>العهد تحتاج تحديث كود Apps Script للإصدار ٥ قبل ما تقدر تسجّلها.</p>
+  <p class="hint">لما تعطي أحد مبلغ من الصندوق يصرف منه، سجّله هنا كعهدة وأرسل له الرابط بالواتساب. هو يسجّل مصروفاته من الرابط، ولما يخلّص يضغط «تسليم العهدة». وأنت تعتمد أو ترفض من «بانتظار اعتمادك»، وما ينخصم شي من رصيد الصندوق إلا اللي تعتمده.</p>
+  <p class="plan warn" id="cus-old" hidden>العهد تحتاج تحديث كود Apps Script للإصدار 5 قبل ما تقدر تسجّلها.</p>
+  <div class="card apv" id="cus-apv" hidden><h3>بانتظار اعتمادك</h3><p class="mute" style="margin:2px 0 0;font-size:14px">ما ينخصم شي من رصيد الصندوق إلا بعد ما تعتمده.</p><div id="cus-apv-list" class="citems"></div></div>
   <div class="card" style="margin-top:14px">
     <div class="mtop"><div class="chips" id="cus-f" role="group" aria-label="العرض"></div></div>
     <div class="sums" id="cus-sums"></div>
@@ -437,7 +443,7 @@ dialog::backdrop{background:#06222e99}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const nf=new Intl.NumberFormat('ar-SA',{maximumFractionDigits:2}),yf=new Intl.NumberFormat('ar-SA',{useGrouping:false});
+const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2}),yf=new Intl.NumberFormat('en-US',{useGrouping:false});
 const N=n=>nf.format(Math.round((+n||0)*100)/100),R=n=>N(n)+' ريال',Y=n=>yf.format(n);
 const pad=n=>String(n).padStart(2,'0');
 const now=new Date(),TODAY=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`,CUR=TODAY.slice(0,7);
@@ -604,7 +610,7 @@ function whoCard(m,own){
 function renderMine(){
   const box=$('mine');if(S.role!=='member'){box.innerHTML='';return}
   const m=S.mem.get(S.me?.id)||mems()[0],cs=[...S.cus.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  box.innerHTML=(m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>')+(cs.length?`<div class="who own" style="margin-top:12px"><h4>العهد اللي استلمتها</h4><table><tbody>${cs.map(c=>{const ap=cSum(c.id,'approved'),open=c.status!=='closed';return`<tr><td>${dL(c.date)}${c.purpose?`<div class="mute" style="font-size:13px">${esc(c.purpose)}</div>`:''}</td><td>${R(c.amount)}<div class="mute" style="font-size:13px">معتمد ${N(ap)}</div></td><td>${open?`<span class="hot">مفتوحة</span>${c.key?`<div><a href="#c=${esc(c.id)}.${esc(c.key)}" style="font-size:13px;color:var(--accT)">سجّل مصروفاتك</a></div>`:''}`:'مسوّاة'}</td></tr>`}).join('')}</tbody></table></div>`:'');
+  box.innerHTML=(m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>')+(cs.length?`<div class="who own" style="margin-top:12px"><h4>العهد اللي استلمتها</h4><table><tbody>${cs.map(c=>{const ap=cSum(c.id,'approved'),open=c.status!=='closed';return`<tr><td>${dL(c.date)}${c.purpose?`<div class="mute" style="font-size:13px">${esc(c.purpose)}</div>`:''}</td><td>${R(c.amount)}<div class="mute" style="font-size:13px">معتمد ${N(ap)}</div></td><td>${c.status==='handed'?'<span class="hot">سلّمتها، تنتظر التسوية</span>':open?`<span class="hot">مفتوحة</span>${c.key?`<div><a href="#c=${esc(c.id)}.${esc(c.key)}" style="font-size:13px;color:var(--accT)">سجّل مصروفاتك</a></div>`:''}`:'مسوّاة'}</td></tr>`}).join('')}</tbody></table></div>`:'');
 }
 $('mine').addEventListener('click',e=>{const l=e.target.closest('[data-late]');const m=l&&S.mem.get(l.dataset.late);if(m)lateDlg(m)});
 
@@ -820,6 +826,8 @@ const cSum=(id,st)=>r2(cItems(id).filter(i=>i.status===st).reduce((t,i)=>t+(+i.a
 const cOut=c=>c.status==='closed'?0:r2((+c.amount||0)-cSum(c.id,'approved'));
 const openCus=()=>{let t=0;for(const c of S.cus.values())t+=cOut(c);return r2(t)};
 const pendList=()=>[...S.items.values()].filter(i=>i.status==='pending'&&S.cus.get(i.custody)&&S.cus.get(i.custody).status!=='closed');
+const handList=()=>[...S.cus.values()].filter(c=>c.status==='handed');
+const ST={open:'مفتوحة',handed:'سلّمها، تنتظر التسوية',closed:'مسوّاة'};
 const BASE=location.origin+location.pathname;
 const cusLink=c=>c.key?`${BASE}#c=${c.id}.${c.key}`:'';
 const newKey=()=>{const a=new Uint8Array(20);crypto.getRandomValues(a);return[...a].map(b=>(b%36).toString(36)).join('')};
@@ -848,13 +856,24 @@ function settleMsg(c){
 }
 const cusOld=()=>(S.apiV||0)<5;
 function renderPend(){
-  const n=STAFF()?pendList().length:0,b=$('pend');b.hidden=!n;
+  const pi=STAFF()?pendList().length:0,ph=STAFF()?handList().length:0,n=pi+ph,b=$('pend');b.hidden=!n;
   const tb=document.querySelector('.tabs [data-t=cus]');if(tb)tb.textContent=n?`العهد (${Y(n)})`:'العهد';
-  if(n)$('pend-t').textContent=n===1?'فيه مصروف عهدة واحد بانتظار اعتمادك.':`فيه ${Y(n)} مصروفات عهد بانتظار اعتمادك.`;
+  if(n)$('pend-t').textContent='بانتظار اعتمادك: '+[pi?(pi===1?'مصروف عهدة واحد':`${Y(pi)} مصروفات عهد`):'',ph?(ph===1?'تسليم عهدة واحدة':`تسليم ${Y(ph)} عهد`):''].filter(Boolean).join(' و')+'.';
 }
+function renderApv(){
+  const box=$('cus-apv'),P=pendList(),H=handList();box.hidden=!STAFF()||!(P.length+H.length);if(box.hidden)return;
+  $('cus-apv-list').innerHTML=H.map(c=>{const ap=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length;
+      return`<div class="ci pending"><div><b>تسليم عهدة ${esc(c.name)}</b><small>سلّمها ${dL(c.handed)}${c.handNote?'، '+esc(c.handNote):''}. المعتمد ${R(ap)}، والباقي معه ${R(r2(c.amount-ap))}${pn?`، وفيها ${Y(pn)} بانتظار الاعتماد`:''}.</small></div><div class="racts"><button class="pri" data-ah="${esc(c.id)}">${pn?'افتح العهدة':'اعتماد التسوية'}</button></div></div>`}).join('')+
+    P.map(i=>{const c=S.cus.get(i.custody);return`<div class="ci pending"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${esc(c.name)}${c.purpose?'، '+esc(c.purpose):''}، ${dL(i.date)}</small>${i.file?`<button class="fbtn" data-af="${esc(i.id)}">📎 الفاتورة</button>`:''}</div><div class="racts"><button class="pri" data-ao="${esc(i.id)}">اعتماد</button><button data-an="${esc(i.id)}">رفض</button></div></div>`}).join('');
+}
+$('cus-apv-list').addEventListener('click',e=>{const b=e.target.closest('[data-ah],[data-ao],[data-an],[data-af]');if(!b)return;
+  if(b.dataset.ah){const c=S.cus.get(b.dataset.ah);if(!c)return;cItems(c.id).some(i=>i.status==='pending')?cusView(c.id):settleDlg(c.id,closeDlg);return}
+  const id=b.dataset.ao||b.dataset.an||b.dataset.af,i=S.items.get(id);if(!i)return;
+  if(b.dataset.af)viewFile({op:'file',id},closeDlg);else if(b.dataset.ao)approveDlg(i.custody,id,closeDlg);else rejectDlg(i.custody,id,closeDlg);
+});
 $('pend-go').addEventListener('click',()=>show('cus'));
 function renderCus(){
-  renderPend();if(!STAFF())return;
+  renderPend();renderApv();if(!STAFF())return;
   const old=cusOld();$('cus-old').hidden=!old||!S.seen.mov;$('add-cus').hidden=old;
   const all=S.cusAll,L=[...S.cus.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0)),V=all?L:L.filter(c=>c.status!=='closed');
   const nOpen=L.filter(c=>c.status!=='closed').length;
@@ -865,8 +884,8 @@ function renderCus(){
   if(!V.length){t.innerHTML=`<tbody><tr><td class="mute">${!S.seen.mov?'جارٍ التحميل…':all||!L.length?'ما فيه عهد. اضغط «+ عهدة جديدة» لما تعطي أحد مبلغ من الصندوق.':'ما فيه عهد مفتوحة الحين.'}</td></tr></tbody>`;return}
   t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',a=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,r=+c.returned||0;
     return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?esc(c.purpose):'<span class="mute">—</span>'}</td><td class="n">${R(c.amount)}</td>
-    <td>${closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:`<span class="tag">مفتوحة</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، ومعه ${N(r2(c.amount-a))}</div>`}</td>
-    <td class="racts"><button class="${pn?'pri':''}" data-cv="${esc(c.id)}">${pn?'اعتماد':'فتح'}</button><a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a></td></tr>`}).join('')}</tbody>`;
+    <td>${c.status==='handed'?`<span class="tag warn">سلّمها، تنتظر التسوية</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، والباقي معه ${N(r2(c.amount-a))}</div>`:closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:`<span class="tag">مفتوحة</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، ومعه ${N(r2(c.amount-a))}</div>`}</td>
+    <td class="racts"><button class="${pn||c.status==='handed'?'pri':''}" data-cv="${esc(c.id)}">${pn||c.status==='handed'?'اعتماد':'فتح'}</button><a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a></td></tr>`}).join('')}</tbody>`;
 }
 $('cus-f').addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(b){S.cusAll=b.dataset.cf==='all';renderCus()}});
 $('cus-t').addEventListener('click',e=>{const b=e.target.closest('[data-cv]');if(b)cusView(b.dataset.cv)});
@@ -888,12 +907,14 @@ let lastGrp='';
 function cusView(id){
   const c=S.cus.get(id);if(!c){closeDlg();return}
   const L=cItems(id),ap=cSum(id,'approved'),pe=cSum(id,'pending'),closed=c.status==='closed',link=cusLink(c),r=+c.returned||0;
+  const handed=c.status==='handed';
   openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${c.purpose?esc(c.purpose)+'، ':''}استلمها ${dL(c.date)}${closed?`، وتسوّت ${dL(c.closed)}`:''}</p>
+  ${handed?`<p class="plan warn">سلّم ${esc(c.name)} العهدة في ${dL(c.handed)}${c.handNote?`، وكتب: «${esc(c.handNote)}»`:''}. اعتمد أو ارفض مصروفاتها، وبعدين اضغط «اعتماد التسوية».</p>`:''}
   <div class="cfig"><div><span>مبلغ العهدة</span><b>${R(c.amount)}</b></div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(r<0?'المستحق له':'رجع للصندوق'):'المتبقي معه'}</span><b>${R(closed?Math.abs(r):r2(c.amount-ap))}</b></div></div>
   <h4 class="ch">المصروفات</h4>
   ${L.length?`<div class="citems">${L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='approved'&&i.group?'، '+esc(grpL(i)):''}${i.status==='rejected'&&i.note?'، '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-a="f:${esc(i.id)}">📎 الفاتورة</button>`:''}</div>${i.status==='pending'&&!closed?`<div class="racts"><button class="pri" data-a="ok:${esc(i.id)}">اعتماد</button><button data-a="no:${esc(i.id)}">رفض</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join('')}</div>`
     :`<p class="mute" style="margin:6px 0 0">ما فيه مصروفات مسجّلة للحين.${link&&!closed?` أرسل الرابط لـ${esc(c.name)} عشان يسجّلها، أو سجّلها أنت من «+ مصروف».`:''}</p>`}
-  <div class="acts">${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button><button class="pri" data-a="settle">تسوية وإغلاق</button>`}
+  <div class="acts">${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button><button class="pri" data-a="settle">${handed?'اعتماد التسوية':'تسوية وإغلاق'}</button>${handed?'<button data-a="unhand">رجّعها له مفتوحة</button>':''}`}
   <a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>
   ${!closed?(link?'<button data-a="copy">نسخ الرابط</button>':'<button data-a="mk">إنشاء رابط</button>'):''}<button data-a="edit">تعديل</button><button data-a="close">إغلاق</button></div>`,async a=>{
     if(a.startsWith('f:')){viewFile({op:'file',id:a.slice(2)},()=>cusView(id));return false}
@@ -903,6 +924,7 @@ function cusView(id){
     if(a==='settle'){if(cItems(id).some(i=>i.status==='pending')){toast('فيه مصروفات بانتظار الاعتماد، اعتمدها أو ارفضها أول');return false}settleDlg(id);return false}
     if(a==='edit'){cusDlg(c);return false}
     if(a==='copy'){try{await navigator.clipboard.writeText(link);toast('نُسخ رابط العهدة')}catch{prompt('انسخ الرابط:',link)}return false}
+    if(a==='unhand'){const cu={...c,status:'open',handed:'',handNote:''};if(await write(()=>db.doc('custody/'+id).set(strip(cu)))){toast(`رجعت العهدة مفتوحة، ويقدر ${c.name} يضيف عليها`);cusView(id)}return false}
     if(a==='mk'){const cu={...c,key:newKey()};if(await write(()=>db.doc('custody/'+id).set(strip(cu))))cusView(id);return false}
     if(a==='reopen'){const cu={...c,status:'open',spent:null,returned:null,closed:'',move:''},ops=[];
       if(c.move)ops.push({op:'del',table:'moves',id:c.move});ops.push({op:'set',table:'custody',doc:cu});
@@ -913,25 +935,27 @@ async function approveItem(cid,i,g,reason,desc){
   const c=S.cus.get(cid),mid=uid('v'),mv={id:mid,kind:'out',amount:+i.amount,date:i.date||TODAY,desc:desc||`${i.desc} (عهدة ${c.name})`,group:g,reason,member:null,from:'',created:Date.now()},it={...i,status:'approved',group:g,reason,move:mid,decided:Date.now()};
   return write(async()=>{await api({op:'write',ops:[{op:'set',table:'moves',doc:mv},{op:'set',table:'cusItems',doc:it}]});S.mov.set(mid,mv);S.items.set(i.id,it);later()});
 }
-function approveDlg(cid,iid){
-  const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return cusView(cid);
+function approveDlg(cid,iid,after){
+  after=after||(()=>cusView(cid));
+  const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return after();
   openDlg(`<h3>اعتماد مصروف</h3><p style="margin:6px 0 0"><b>${R(i.amount)}</b>، ${esc(i.desc)}<br><span class="mute">سجّله ${esc(c.name)} بتاريخ ${dL(i.date)}</span></p>
   ${i.file?'<button class="fbtn" data-a="f" style="margin-top:8px">📎 عرض الفاتورة</button>':'<p class="mute" style="font-size:13px;margin:6px 0 0">ما فيه فاتورة مرفقة.</p>'}
   ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">بعد الاعتماد ينضاف المبلغ لمصروفات الصندوق، وينخصم من الرصيد.</p>
   <div class="acts"><button class="pri" data-a="ok">اعتماد</button><button data-a="back">رجوع</button></div>`,async a=>{
-    if(a==='back'){cusView(cid);return false}
-    if(a==='f'){viewFile({op:'file',id:iid},()=>approveDlg(cid,iid));return false}
+    if(a==='back'){after();return false}
+    if(a==='f'){viewFile({op:'file',id:iid},()=>approveDlg(cid,iid,after));return false}
     const gp=get();if(!gp)return false;
-    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`اعتُمد ${R(i.amount)}، وانخصم من الصندوق`);cusView(cid)}return false});
+    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`اعتُمد ${R(i.amount)}، وانخصم من الصندوق`);after()}return false});
   const get=grpPicker(lastGrp);
 }
-function rejectDlg(cid,iid){
-  const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return cusView(cid);
+function rejectDlg(cid,iid,after){
+  after=after||(()=>cusView(cid));
+  const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return after();
   openDlg(`<h3>رفض مصروف</h3><p style="margin:6px 0 0"><b>${R(i.amount)}</b>، ${esc(i.desc)}</p>
   <label for="d-note">السبب <span class="opt">اختياري، يشوفه ${esc(c.name)}</span></label><input id="d-note" maxlength="120" placeholder="مثل: ما فيه فاتورة">
   <div class="acts"><button class="danger" data-a="no">رفض المصروف</button><button data-a="back">رجوع</button></div>`,async a=>{
-    if(a==='back'){cusView(cid);return false}const it={...i,status:'rejected',note:$('d-note').value.trim(),decided:Date.now()};
-    if(await write(()=>db.doc('cusItems/'+iid).set(strip(it)))){toast('رُفض المصروف');cusView(cid)}return false});
+    if(a==='back'){after();return false}const it={...i,status:'rejected',note:$('d-note').value.trim(),decided:Date.now()};
+    if(await write(()=>db.doc('cusItems/'+iid).set(strip(it)))){toast('رُفض المصروف، وما انخصم من الصندوق');after()}return false});
 }
 function staffItemDlg(cid){
   const c=S.cus.get(cid);if(!c)return;
@@ -947,14 +971,15 @@ function staffItemDlg(cid){
     if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`انضاف ${R(v)} على العهدة`);cusView(cid)}return false});
   const get=grpPicker(lastGrp);
 }
-function settleDlg(cid){
+function settleDlg(cid,back){
+  back=back||(()=>cusView(cid));
   const c=S.cus.get(cid);if(!c)return;const ap=cSum(cid,'approved'),r=r2(c.amount-ap);
   openDlg(`<h3>تسوية عهدة ${esc(c.name)}</h3>
   <p class="plan${r<0?' warn':''}">مبلغ العهدة ${R(c.amount)}، والمصروفات المعتمدة ${R(ap)}. ${r>0?`يرجع للصندوق ${R(r)} من ${esc(c.name)}.`:r<0?`صرف أكثر من العهدة، والصندوق يرجّع له ${R(-r)}.`:'صُرفت العهدة كاملة.'}</p>
   <label for="d-date">تاريخ التسوية</label><input id="d-date" type="date" value="${TODAY}">
   <p class="mute" style="font-size:13px;margin:10px 0 0">بعد الإغلاق ما يقدر ${esc(c.name)} يضيف مصروفات على العهدة. وتقدر تعيد فتحها لو احتجت.</p>
-  <div class="acts"><button class="pri" data-a="ok">إغلاق العهدة</button><button data-a="back">رجوع</button></div>`,async a=>{
-    if(a==='back'){cusView(cid);return false}
+  <div class="acts"><button class="pri" data-a="ok">${c.status==='handed'?'اعتماد التسوية وإغلاق العهدة':'إغلاق العهدة'}</button><button data-a="back">رجوع</button></div>`,async a=>{
+    if(a==='back'){back();return false}
     const cu={...c,status:'closed',spent:ap,returned:r,closed:$('d-date').value||TODAY};
     if(!await write(()=>db.doc('custody/'+cid).set(strip(cu))))return false;
     waDlg('تمت تسوية العهدة ✅',`أرسل لـ${esc(c.name)} رسالة بالتسوية:`,cu,settleMsg(cu));return false});
@@ -995,7 +1020,7 @@ function cusDlg(c){
 
 /* ---------- invoices ---------- */
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob)});
-const kb=n=>n>=1048576?N(n/1048576)+' م.ب':Y(Math.max(1,Math.round(n/1024)))+' ك.ب';
+const kb=n=>n>=1048576?N(n/1048576)+' MB':Y(Math.max(1,Math.round(n/1024)))+' KB';
 async function prepFile(f){
   if(f.type==='application/pdf'){if(f.size>8e6)throw new Error('big');return{type:f.type,name:f.name,data:await b64(f),size:f.size}}
   if(!/^image\//.test(f.type))throw new Error('type');
@@ -1026,17 +1051,20 @@ async function cpLoad(quiet){
   catch(e){if(quiet&&cpData)return;cpErr(e.code==='bad_link'?'الرابط غير صحيح، أو العهدة انحذفت. تأكد من الرابط اللي وصلك.':e.code==='auth'||e.code==='bad_password'?'رابط العهدة يحتاج تحديث من مدير الموقع. جرّب بعدين.':'تعذّر فتح العهدة، تأكد من الإنترنت وحاول مرة ثانية.')}
 }
 function renderCP(){
-  const{cus:c,items:I,fund,by}=cpData,ap=r2(I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0)),P=I.filter(i=>i.status==='pending'),pe=r2(P.reduce((t,i)=>t+(+i.amount||0),0)),left=r2(c.amount-ap-pe),closed=c.status==='closed';
+  const{cus:c,items:I,fund,by}=cpData,ap=r2(I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0)),P=I.filter(i=>i.status==='pending'),pe=r2(P.reduce((t,i)=>t+(+i.amount||0),0)),left=r2(c.amount-ap-pe),closed=c.status==='closed',handed=c.status==='handed',isOpen=!closed&&!handed;
   $('fund-name').textContent=fund||'الصندوق';$('cp-main').hidden=false;$('cp-err').hidden=true;
   $('cp-title').textContent=`عهدة ${c.name}`;$('cp-sub').textContent=`${c.purpose?c.purpose+'، ':''}استلمتها ${dL(c.date)}`;
   $('cp-fig').innerHTML=`<div><span>مبلغ العهدة</span><b>${R(c.amount)}</b></div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(+c.returned<0?'لك من الصندوق':'رجع للصندوق'):left<0?'تجاوزت العهدة بـ':'المتبقي معك'}</span><b>${R(closed?Math.abs(+c.returned||0):Math.abs(left))}</b></div>`;
-  $('cp-form-box').hidden=closed;$('cp-closed').hidden=!closed;
-  if(closed)$('cp-closed').textContent=`تمت تسوية هذي العهدة في ${dL(c.closed)}. المصروفات المعتمدة ${R(c.spent)}${+c.returned>0?`، والمُعاد للصندوق ${R(c.returned)}`:+c.returned<0?`، ولك من الصندوق ${R(-c.returned)}`:''}. جزاك الله خيرًا.`;
+  $('cp-form-box').hidden=!isOpen;$('cp-closed').hidden=isOpen;$('cp-hand-box').hidden=!isOpen||(cpData.v||0)<7;
+  if(handed)$('cp-closed').textContent=`سلّمت العهدة في ${dL(c.handed)}، وتنتظر اعتماد ${by?.name||'مدير الصندوق'} للتسوية. ما تقدر تضيف أو تعدّل مصروفات بعد التسليم، وإذا تبي تعدّل شي كلّم المدير.`;
+  else if(closed)$('cp-closed').textContent=`تمت تسوية هذي العهدة في ${dL(c.closed)}. المصروفات المعتمدة ${R(c.spent)}${+c.returned>0?`، والمُعاد للصندوق ${R(c.returned)}`:+c.returned<0?`، ولك من الصندوق ${R(-c.returned)}`:''}. جزاك الله خيرًا.`;
   const L=I.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0));
   $('cp-file-box').hidden=(cpData.v||0)<6;
-  $('cp-list').innerHTML=L.length?L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='rejected'&&i.note?'، السبب: '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-cf="${esc(i.id)}">📎 الفاتورة</button>`:''}</div>${i.status==='pending'&&!closed?`<div class="racts"><span class="tag warn">بانتظار الاعتماد</span><button data-ce="${esc(i.id)}">تعديل</button><button data-cd="${esc(i.id)}">حذف</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد ✓':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join(''):'<p class="mute" style="margin:0">ما سجّلت مصروفات للحين.</p>';
-  const nb=$('cp-notify');
-  if(P.length&&!closed){const msg=['السلام عليكم ورحمة الله',`سجّلت مصروفات على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وهي بانتظار اعتمادك:`,...P.map(i=>`▪️ ${i.desc}: ${R(i.amount)}`),`المجموع: ${R(pe)}`,'',`تقدر تعتمدها من الموقع: ${BASE}`,'',c.name].join('\n');
+  $('cp-list').innerHTML=L.length?L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='rejected'&&i.note?'، السبب: '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-cf="${esc(i.id)}">📎 الفاتورة</button>`:''}</div>${i.status==='pending'&&isOpen?`<div class="racts"><span class="tag warn">بانتظار الاعتماد</span><button data-ce="${esc(i.id)}">تعديل</button><button data-cd="${esc(i.id)}">حذف</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد ✓':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join(''):'<p class="mute" style="margin:0">ما سجّلت مصروفات للحين.</p>';
+  const nb=$('cp-notify'),to=esc(by?.name||'مدير الصندوق');
+  if(handed){const msg=['السلام عليكم ورحمة الله',`سلّمت العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,`▪️ مبلغ العهدة: ${R(c.amount)}`,`▪️ المصروفات المسجّلة: ${R(r2(ap+pe))}`,left>=0?`▪️ الباقي معي للصندوق: ${R(left)}`:`▪️ صرفت زيادة: ${R(-left)}`,...(c.handNote?[`▪️ ملاحظة: ${c.handNote}`]:[]),'',`تقدر تعتمد التسوية من الموقع: ${BASE}`,'',c.name].join('\n');
+    nb.innerHTML=`<a class="wa big" href="${esc(waLink(by?.phone||'',msg))}" target="_blank" rel="noopener">${WAI}أبلغ ${to} بالواتساب</a><p class="mute" style="font-size:13px;margin:6px 0 0">عشان يعتمد تسوية العهدة.</p>`}
+  else if(P.length&&isOpen){const msg=['السلام عليكم ورحمة الله',`سجّلت مصروفات على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وهي بانتظار اعتمادك:`,...P.map(i=>`▪️ ${i.desc}: ${R(i.amount)}`),`المجموع: ${R(pe)}`,'',`تقدر تعتمدها من الموقع: ${BASE}`,'',c.name].join('\n');
     nb.innerHTML=`<a class="wa big" href="${esc(waLink(by?.phone||'',msg))}" target="_blank" rel="noopener">${WAI}أبلغ ${esc(by?.name||'مدير الصندوق')} بالواتساب</a><p class="mute" style="font-size:13px;margin:6px 0 0">عشان يعتمد المصروفات اللي سجّلتها.</p>`}
   else nb.innerHTML='';
 }
@@ -1046,7 +1074,7 @@ $('cp-form').addEventListener('submit',async e=>{
   go.disabled=true;const gl=go.textContent;go.textContent=cpFile?'جارٍ رفع الفاتورة…':'لحظة…';
   try{const item={id:cpEdit||undefined,amount:v,desc,date:$('cp-date').value||TODAY};if(cpFile!==undefined)item.file=cpFile;
     cpData=await api({op:'cus_add',c:CP.c,k:CP.k,item});toast(cpEdit?'تعدّل المصروف':'انضاف المصروف، وينتظر الاعتماد');cpReset();renderCP()}
-  catch(e){go.textContent=gl;toast(e.code==='closed'?'العهدة انقفلت، ما تقدر تضيف عليها':e.code==='locked'?'هذا المصروف انعتمد أو انرفض، ما تقدر تعدّله':e.code==='need_desc'?'اكتب البيان':e.code==='big_file'?'الفاتورة كبيرة، الحد ٨ ميغابايت':e.code==='bad_file'?'الفاتورة لازم تكون صورة أو PDF':'تعذّر الحفظ، تأكد من الإنترنت وحاول مرة ثانية');if(e.code==='closed'||e.code==='locked')cpLoad(true)}
+  catch(e){go.textContent=gl;toast(e.code==='handed'?'سلّمت العهدة، ما تقدر تضيف عليها':e.code==='closed'?'العهدة انقفلت، ما تقدر تضيف عليها':e.code==='locked'?'هذا المصروف انعتمد أو انرفض، ما تقدر تعدّله':e.code==='need_desc'?'اكتب البيان':e.code==='big_file'?'الفاتورة كبيرة، الحد 8 ميغابايت':e.code==='bad_file'?'الفاتورة لازم تكون صورة أو PDF':'تعذّر الحفظ، تأكد من الإنترنت وحاول مرة ثانية');if(e.code==='closed'||e.code==='locked')cpLoad(true)}
   finally{go.disabled=false}
 });
 let cpFile;
@@ -1054,9 +1082,21 @@ function cpFileUI(name){$('cp-fname').textContent=name||'';$('cp-unpick').hidden
 function cpReset(){cpEdit=null;cpFile=undefined;$('cp-file').value='';cpFileUI('');$('cp-amt').value='';$('cp-desc').value='';$('cp-date').value=TODAY;$('cp-go').textContent='إضافة المصروف';$('cp-cancel').hidden=true}
 $('cp-pick').addEventListener('click',()=>$('cp-file').click());
 $('cp-file').addEventListener('change',async()=>{const f=$('cp-file').files[0];if(!f)return;
-  try{cpFile=await prepFile(f);cpFileUI(`${f.name} (${kb(cpFile.size)})`)}catch(e){cpFile=undefined;$('cp-file').value='';toast(e.message==='big'?'الفاتورة كبيرة، الحد ٨ ميغابايت':'الفاتورة لازم تكون صورة أو PDF')}});
+  try{cpFile=await prepFile(f);cpFileUI(`${f.name} (${kb(cpFile.size)})`)}catch(e){cpFile=undefined;$('cp-file').value='';toast(e.message==='big'?'الفاتورة كبيرة، الحد 8 ميغابايت':'الفاتورة لازم تكون صورة أو PDF')}});
 $('cp-unpick').addEventListener('click',()=>{const had=cpEdit&&cpData.items.find(x=>x.id===cpEdit)?.file;cpFile=had?null:undefined;$('cp-file').value='';cpFileUI('')});
 $('cp-cancel').addEventListener('click',cpReset);
+$('cp-hand').addEventListener('click',()=>{
+  const{cus:c,items:I}=cpData,ap=I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0),pe=I.filter(i=>i.status==='pending').reduce((t,i)=>t+(+i.amount||0),0),left=r2(c.amount-ap-pe);
+  openDlg(`<h3>تسليم العهدة</h3>
+  <p class="plan">مبلغ العهدة ${R(c.amount)}، والمصروفات اللي سجّلتها ${R(r2(ap+pe))}. ${left>0?`الباقي معك للصندوق ${R(left)}.`:left<0?`صرفت أكثر من العهدة بـ${R(-left)}.`:'صرفت العهدة كاملة.'}</p>
+  <label for="d-note">ملاحظة للمدير <span class="opt">اختياري</span></label><input id="d-note" maxlength="200" placeholder="مثل: سلّمت الباقي نقدًا">
+  <p class="mute" style="font-size:13px;margin:10px 0 0">بعد التسليم ما تقدر تضيف أو تعدّل مصروفات، والمدير يعتمد التسوية.</p>
+  <div class="acts"><button class="pri" data-a="ok">تسليم العهدة</button><button data-a="close">إلغاء</button></div>`,async a=>{
+    if(a!=='ok')return;
+    try{cpData=await api({op:'cus_hand',c:CP.c,k:CP.k,note:$('d-note').value.trim()});cpReset();renderCP();toast('سلّمت العهدة، وتنتظر اعتماد المدير');return true}
+    catch(e){toast(e.code==='closed'||e.code==='handed'?'العهدة مسلّمة أو مقفلة من قبل':'تعذّر التسليم، تأكد من الإنترنت وحاول مرة ثانية');cpLoad(true);return true}
+  });
+});
 $('cp-list').addEventListener('click',async e=>{
   const ed=e.target.closest('[data-ce]'),dl=e.target.closest('[data-cd]');
   const fb=e.target.closest('[data-cf]');if(fb){viewFile({op:'cus_file',c:CP.c,k:CP.k,id:fb.dataset.cf});return}
@@ -1149,7 +1189,7 @@ const REPS=[
   {id:'cus',name:'العهد',desc:'كل عهدة: لمن، وكم، والغرض، وكم انعتمد من مصروفاتها، وكم باقي أو رجع.',per:'yearall',build({y,all}){
     const L=[...S.cus.values()].filter(c=>all||String(c.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0,ts=0,tp=0;
     const rows=L.map(c=>{const ap=cSum(c.id,'approved'),pe=cSum(c.id,'pending'),cl=c.status==='closed';ta+=+c.amount||0;ts+=ap;tp+=pe;
-      return[c.date||'',c.name||'',c.phone||'',c.purpose||'',r2(+c.amount||0),r2(ap),pe?r2(pe):'',r2(cl?+c.returned||0:c.amount-ap),cl?'مسوّاة':'مفتوحة',c.closed||'']});
+      return[c.date||'',c.name||'',c.phone||'',c.purpose||'',r2(+c.amount||0),r2(ap),pe?r2(pe):'',r2(cl?+c.returned||0:c.amount-ap),ST[c.status]||'مفتوحة',c.closed||'']});
     return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','الغرض','المبلغ','المعتمد','بانتظار الاعتماد','الباقي أو المُعاد','الحالة','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),r2(ts),tp?r2(tp):'','','',''],money:[4,5,6,7],empty:'ما فيه عهد.'}}},
   {id:'cusi',name:'مصروفات العهد',desc:'كل مصروف سجّله أصحاب العهد، وحالته: معتمد أو بانتظار الاعتماد أو مرفوض.',per:'yearall',build({y,all}){
     const L=[...S.items.values()].filter(i=>all||String(i.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0;
@@ -1243,7 +1283,7 @@ function userDlg(u){
   ${phField(u?.phone,'للدخول')}
   <label for="d-mail">الإيميل <span class="opt req">مطلوب</span></label><input id="d-mail" type="email" class="ltr" dir="ltr" autocapitalize="off" value="${esc(u?.email||'')}" placeholder="name@gmail.com">
   <label for="d-pw">${u?'كلمة سر جديدة <span class="opt">اتركها فاضية إذا ما تبي تغيّرها</span>':'كلمة السر المبدئية'}</label><input id="d-pw" class="ltr" dir="ltr" autocomplete="new-password">
-  <p class="mute" style="font-size:13px;margin:4px 0 0">٦ أحرف أو أكثر. أعطها له، ويقدر يغيّرها بنفسه بعد ما يدخل، أو يستعيدها على إيميله.</p>
+  <p class="mute" style="font-size:13px;margin:4px 0 0">6 أحرف أو أكثر. أعطها له، ويقدر يغيّرها بنفسه بعد ما يدخل، أو يستعيدها على إيميله.</p>
   <div class="acts"><button class="pri" data-a="save">${u?'حفظ':'إضافة'}</button>${u&&!me?'<button class="danger" data-a="del">حذف المستخدم</button>':''}<button data-a="close">إلغاء</button></div>`,async a=>{
     if(a==='del'){if(!confirm(`متأكد تبي تحذف ${u.name}؟ ما بيقدر يدخل الموقع بعدها.`))return false;
       if(await write(()=>db.doc('users/'+u.id).delete())){toast(`حُذف ${u.name}`);return true}return false}
@@ -1251,7 +1291,7 @@ function userDlg(u){
     const name=$('d-name').value.trim(),pv=$('d-ph').value,mail=$('d-mail').value.trim(),pw=$('d-pw').value;
     if(!name){toast('اكتب الاسم');return false}if(phBad(pv)){toast('رقم الجوال غير صحيح');return false}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){toast('اكتب إيميل صحيح');return false}
-    if((!u||pw)&&pw.length<6){toast('كلمة السر لازم تكون ٦ أحرف أو أكثر');return false}
+    if((!u||pw)&&pw.length<6){toast('كلمة السر لازم تكون 6 أحرف أو أكثر');return false}
     const doc={...(u||{}),name,role,phone:ph(pv),email:mail.toLowerCase(),created:u?.created||Date.now()};if(pw)doc.password=pw;
     if(await write(()=>db.doc('users/'+(u?.id||uid('u'))).set(doc))){toast(u?'حُفظت التعديلات':`أُضيف ${name}. أعطه كلمة السر، ويدخل بجواله أو إيميله.`);return true}return false;
   });
@@ -1281,7 +1321,7 @@ async function api(body){
   if(!j.ok)throw new ApiError(j.code||'error',j.message,j);
   return j;
 }
-const ERR={dup_phone:'هذا الرقم مسجّل لعضو ثاني',dup_user:'الجوال أو الإيميل مستخدم لحساب ثاني',forbidden:'ما عندك صلاحية لهذا التعديل',weak_password:'كلمة السر لازم تكون ٦ أحرف أو أكثر',need_email:'الإيميل مطلوب',last_dev:'ما تقدر تحذف حسابك أو تغيّر دورك',bad_request:'البيانات ناقصة أو غير صحيحة'};
+const ERR={dup_phone:'هذا الرقم مسجّل لعضو ثاني',dup_user:'الجوال أو الإيميل مستخدم لحساب ثاني',forbidden:'ما عندك صلاحية لهذا التعديل',weak_password:'كلمة السر لازم تكون 6 أحرف أو أكثر',need_email:'الإيميل مطلوب',last_dev:'ما تقدر تحذف حسابك أو تغيّر دورك',bad_request:'البيانات ناقصة أو غير صحيحة'};
 const KEY={members:'mem',payments:'pay',moves:'mov',custody:'cus',cusItems:'items'};
 function docRef(path){
   const[c,id]=path.split('/');
@@ -1327,7 +1367,7 @@ $('f-login').addEventListener('submit',async e=>{
 });
 $('l-forgot').addEventListener('click',()=>forgotDlg($('l-id').value.trim()));
 function forgotDlg(login){
-  openDlg(`<h3>استعادة كلمة السر</h3><p class="mute" style="margin:0">بنرسل رمز من ٦ أرقام إلى الإيميل المسجّل لحسابك.</p>
+  openDlg(`<h3>استعادة كلمة السر</h3><p class="mute" style="margin:0">بنرسل رمز من 6 أرقام إلى الإيميل المسجّل لحسابك.</p>
   <label for="d-login">الجوال أو الإيميل</label><input id="d-login" class="ltr" dir="ltr" autocapitalize="off" value="${esc(login)}">
   <div id="d-step2" hidden><p class="plan" id="d-sent"></p>
     <label for="d-code">الرمز</label><input id="d-code" class="ltr" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
@@ -1340,7 +1380,7 @@ function forgotDlg(login){
       catch(e){toast(e.code==='not_found'?'ما لقينا حساب مدير أو مبرمج بهذا الرقم أو الإيميل':e.code==='no_email'?'ما فيه إيميل مسجّل لهذا الحساب، كلّم المبرمج':'تعذّر الإرسال، حاول مرة ثانية')}
       return false}
     if(a==='save'){const code=$('d-code').value.trim(),n=$('d-new').value;
-      if(!code){toast('اكتب الرمز اللي وصلك');return false}if(n.length<6){toast('كلمة السر لازم تكون ٦ أحرف أو أكثر');return false}if(n!==$('d-new2').value){toast('كلمتا السر مو متطابقتين');return false}
+      if(!code){toast('اكتب الرمز اللي وصلك');return false}if(n.length<6){toast('كلمة السر لازم تكون 6 أحرف أو أكثر');return false}if(n!==$('d-new2').value){toast('كلمتا السر مو متطابقتين');return false}
       try{const j=await api({op:'reset',login,code,password:n});setToken(j.token);closeDlg();resetLogin();S.hi='تغيّرت كلمة السر، وأنت الحين داخل';applyMode();load();return true}
       catch(e){if(e.code==='code_expired'){$('d-send').hidden=false;$('d-save').hidden=true}
         toast(e.code==='bad_code'?'الرمز غير صحيح':e.code==='code_expired'?'انتهت صلاحية الرمز، اطلب رمز جديد':e.code==='weak_password'?ERR.weak_password:'تعذّر الحفظ، حاول مرة ثانية');return false}}
@@ -1351,10 +1391,10 @@ function pwDlg(){
   <label for="d-old">كلمة السر الحالية</label><input id="d-old" class="ltr" dir="ltr" type="password" autocomplete="current-password">
   <label for="d-new">كلمة السر الجديدة</label><input id="d-new" class="ltr" dir="ltr" type="password" autocomplete="new-password">
   <label for="d-new2">أعد كتابة كلمة السر الجديدة</label><input id="d-new2" class="ltr" dir="ltr" type="password" autocomplete="new-password">
-  <p class="mute" style="font-size:13px;margin:6px 0 0">٦ أحرف أو أكثر.</p>
+  <p class="mute" style="font-size:13px;margin:6px 0 0">6 أحرف أو أكثر.</p>
   <div class="acts"><button class="pri" data-a="save">حفظ</button><button data-a="close">إلغاء</button></div>`,async a=>{
     if(a!=='save')return;const o=$('d-old').value,n=$('d-new').value;
-    if(!o){toast('اكتب كلمة السر الحالية');return false}if(n.length<6){toast('كلمة السر الجديدة لازم تكون ٦ أحرف أو أكثر');return false}if(n!==$('d-new2').value){toast('كلمتا السر الجديدتان مو متطابقتين');return false}
+    if(!o){toast('اكتب كلمة السر الحالية');return false}if(n.length<6){toast('كلمة السر الجديدة لازم تكون 6 أحرف أو أكثر');return false}if(n!==$('d-new2').value){toast('كلمتا السر الجديدتان مو متطابقتين');return false}
     try{const j=await api({op:'passwd',old:o,password:n});setToken(j.token);toast('تغيّرت كلمة السر');return true}
     catch(e){if(e.code==='auth'){logout('انتهت جلستك، ادخل مرة ثانية');return true}toast(e.code==='bad_password'?'كلمة السر الحالية غير صحيحة':'تعذّر الحفظ، حاول مرة ثانية');return false}
   });

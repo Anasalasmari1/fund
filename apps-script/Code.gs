@@ -1,10 +1,10 @@
 /**
  * صندوق ملتقى الأقارب — الجسر بين الموقع وجدول Google Sheets.
- * الإصدار ٤: الأدوار وتسجيل الدخول، وتقارير الأعضاء والإعدادات للمبرمج فقط، والعهد مع رابط لتسجيل مصروفاتها وفواتيرها واعتمادها.
+ * الإصدار 7: الأدوار وتسجيل الدخول، وتقارير الأعضاء والإعدادات للمبرمج فقط، والعهد مع رابط لتسجيل مصروفاتها وفواتيرها وتسليمها، وكلها تنتظر اعتماد المدير.
  *
  * بعد لصق هذا الكود:
- *   ١. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
- *   ٢. نشر ← إدارة عمليات النشر ← ✏️ ← الإصدار: إصدار جديد ← نشر. (الرابط ما يتغير)
+ *   1. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
+ *   2. نشر ← إدارة عمليات النشر ← ✏️ ← الإصدار: إصدار جديد ← نشر. (الرابط ما يتغير)
  *
  * الأدوار:
  *   - المبرمج التقني (dev): صاحب الشيت، يدخل بإيميله وكلمة السر (أول مرة = LEADER_PASSWORD).
@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 6;
+const VERSION = 7;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -33,8 +33,8 @@ const TABLES = {
   },
   custody: {
     sheet: 'العهد',
-    cols: ['id', 'member', 'name', 'phone', 'amount', 'purpose', 'date', 'status', 'spent', 'returned', 'closed', 'move', 'created', 'key', 'by'],
-    head: ['المعرّف', 'معرّف العضو', 'الاسم', 'الجوال', 'المبلغ', 'الغرض', 'تاريخ الاستلام', 'الحالة', 'المصروف', 'المُعاد', 'تاريخ التسوية', 'معرّف المصروف', 'وقت التسجيل', 'رمز الرابط', 'أنشأها']
+    cols: ['id', 'member', 'name', 'phone', 'amount', 'purpose', 'date', 'status', 'spent', 'returned', 'closed', 'move', 'created', 'key', 'by', 'handed', 'handNote'],
+    head: ['المعرّف', 'معرّف العضو', 'الاسم', 'الجوال', 'المبلغ', 'الغرض', 'تاريخ الاستلام', 'الحالة', 'المصروف', 'المُعاد', 'تاريخ التسوية', 'معرّف المصروف', 'وقت التسجيل', 'رمز الرابط', 'أنشأها', 'تاريخ التسليم', 'ملاحظة التسليم']
   },
   cusItems: {
     sheet: 'مصروفات العهد',
@@ -54,11 +54,11 @@ const SETTINGS = {
 };
 const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank', 'spent', 'returned', 'decided'];
 const MONTH_COLS = ['start', 'end', 'month'];
-const DATE_COLS = ['date', 'openDate', 'bankDate', 'closed'];
+const DATE_COLS = ['date', 'openDate', 'bankDate', 'closed', 'handed'];
 const KIND_TO_SHEET = { in: 'دخل', out: 'خرج' };
 const KIND_FROM_SHEET = { 'دخل': 'in', 'خرج': 'out', in: 'in', out: 'out' };
-const STATUS_TO_SHEET = { open: 'مفتوحة', closed: 'مسوّاة', pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
-const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'مسوّاة': 'closed', 'مسواة': 'closed', 'بانتظار الاعتماد': 'pending', 'معتمد': 'approved', 'مرفوض': 'rejected' };
+const STATUS_TO_SHEET = { open: 'مفتوحة', handed: 'سلّمها وتنتظر التسوية', closed: 'مسوّاة', pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
+const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'سلّمها وتنتظر التسوية': 'handed', 'مسوّاة': 'closed', 'مسواة': 'closed', 'بانتظار الاعتماد': 'pending', 'معتمد': 'approved', 'مرفوض': 'rejected' };
 const ROLE_TO_SHEET = { dev: 'مبرمج تقني', manager: 'مدير الصندوق' };
 const ROLE_FROM_SHEET = { 'مبرمج تقني': 'dev', 'المبرمج التقني': 'dev', 'مدير الصندوق': 'manager', dev: 'dev', manager: 'manager' };
 
@@ -95,6 +95,7 @@ function doPost(e) {
       case 'cus_get': return out_(cusView_(cusAuth_(req)));
       case 'cus_add': return out_(withLock_(function () { return cusAdd_(req); }));
       case 'cus_del': return out_(withLock_(function () { return cusDel_(req); }));
+      case 'cus_hand': return out_(withLock_(function () { return cusHand_(req); }));
       case 'cus_file': {
         const c = cusAuth_(req), it = readTable_('cusItems').filter(function (i) { return i.custody === c.id && i.id === String(req.id || ''); })[0];
         if (!it) fail_('no_file');
@@ -404,15 +405,20 @@ function cusView_(c) {
   const u = c.by ? readTable_('users').filter(function (x) { return x.id === c.by; })[0] : null;
   return {
     ok: true, v: VERSION, fund: readSettings_().name || '',
-    cus: { id: c.id, name: c.name, amount: c.amount, purpose: c.purpose, date: c.date, status: c.status, spent: c.spent, returned: c.returned, closed: c.closed },
+    cus: { id: c.id, name: c.name, amount: c.amount, purpose: c.purpose, date: c.date, status: c.status, spent: c.spent, returned: c.returned, closed: c.closed, handed: c.handed, handNote: c.handNote },
     items: items.map(function (i) { return { id: i.id, amount: i.amount, desc: i.desc, date: i.date, status: i.status, note: i.note, created: i.created, file: !!i.file }; }),
     by: u ? { name: u.name, phone: u.phone, role: u.role } : null
   };
 }
 
+function cusOpen_(c) {
+  if (c.status === 'closed') fail_('closed');
+  if (c.status === 'handed') fail_('handed');
+}
+
 function cusAdd_(req) {
   const c = cusAuth_(req);
-  if (c.status === 'closed') fail_('closed');
+  cusOpen_(c);
   const it = req.item || {}, amount = Math.round((+it.amount || 0) * 100) / 100, desc = String(it.desc || '').trim().slice(0, 120);
   if (!(amount > 0) || amount > 1e7) fail_('bad_request');
   if (!desc) fail_('need_desc');
@@ -439,11 +445,22 @@ function cusAdd_(req) {
 
 function cusDel_(req) {
   const c = cusAuth_(req);
-  if (c.status === 'closed') fail_('closed');
+  cusOpen_(c);
   const doc = readTable_('cusItems').filter(function (i) { return i.custody === c.id && i.id === String(req.id || ''); })[0];
   if (!doc || doc.status !== 'pending') fail_('locked');
   trashFile_(doc.file);
   remove_('cusItems', doc.id);
+  return cusView_(c);
+}
+
+/** صاحب العهدة يسلّمها: تنقفل عليه، وتنتظر المدير يعتمد التسوية. */
+function cusHand_(req) {
+  const c = cusAuth_(req);
+  cusOpen_(c);
+  c.status = 'handed';
+  c.handed = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  c.handNote = String(req.note || '').trim().slice(0, 200);
+  upsert_('custody', c);
   return cusView_(c);
 }
 

@@ -139,7 +139,7 @@ a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
       <b>خلصت من العهدة؟</b><br>لما تخلّص الصرف وتسجّل كل المصروفات، سلّم العهدة عشان يعتمد المدير التسوية.
       <div class="acts" style="margin-top:10px"><button type="button" class="pri" id="cp-hand">تسليم العهدة</button></div>
     </div>
-    <p class="mute small">المصروفات تنخصم من الصندوق بعد ما يعتمدها مدير الصندوق. وتقدر تعدّل أو تحذف أي مصروف قبل اعتماده.</p>
+    <p class="mute small">المصروفات تنحسب على الصندوق بعد ما يعتمدها مدير الصندوق ويقفل العهدة. وتقدر تعدّل أو تحذف أي مصروف قبل اعتماده.</p>
     <p class="small"><a id="cp-home" href="./" style="color:var(--accT)">الدخول للموقع</a></p>
   </div>
   <p id="cp-err" class="card login" hidden>جارٍ فتح العهدة…</p>
@@ -290,9 +290,9 @@ main>section{padding-block:26px 48px}
     <h2>العهد</h2>
     <button id="add-cus" class="pri" type="button">+ عهدة جديدة</button>
   </div>
-  <p class="hint">لما تعطي أحد مبلغ من الصندوق يصرف منه، سجّله هنا كعهدة وأرسل له الرابط بالواتساب. هو يسجّل مصروفاته من الرابط، ولما يخلّص يضغط «تسليم العهدة». وأنت تعتمد أو ترفض من «بانتظار اعتمادك»، وما ينخصم شي من رصيد الصندوق إلا اللي تعتمده.</p>
+  <p class="hint">لما تعطي أحد مبلغ من الصندوق يصرف منه، سجّله هنا كعهدة وأرسل له الرابط بالواتساب. هو يسجّل مصروفاته من الرابط، ولما يخلّص يضغط «تسليم العهدة». وأنت تعتمد أو ترفض من «بانتظار اعتمادك». وما ينخصم شي من رصيد الصندوق إلا لما تقفل العهدة.</p>
   <p class="plan warn" id="cus-old" hidden>العهد تحتاج تحديث كود Apps Script للإصدار 5 قبل ما تقدر تسجّلها.</p>
-  <div class="card apv" id="cus-apv" hidden><h3>بانتظار اعتمادك</h3><p class="mute" style="margin:2px 0 0;font-size:14px">ما ينخصم شي من رصيد الصندوق إلا بعد ما تعتمده.</p><div id="cus-apv-list" class="citems"></div></div>
+  <div class="card apv" id="cus-apv" hidden><h3>بانتظار اعتمادك</h3><p class="mute" style="margin:2px 0 0;font-size:14px">اللي تعتمده ما ينخصم من رصيد الصندوق إلا لما تقفل العهدة.</p><div id="cus-apv-list" class="citems"></div></div>
   <div class="card" style="margin-top:14px">
     <div class="mtop"><div class="chips" id="cus-f" role="group" aria-label="العرض"></div></div>
     <div class="sums" id="cus-sums"></div>
@@ -823,7 +823,7 @@ function movDlg(v){
 const strip=o=>{const r={...o};delete r.id;return r};
 const cItems=id=>[...S.items.values()].filter(i=>i.custody===id).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0));
 const cSum=(id,st)=>r2(cItems(id).filter(i=>i.status===st).reduce((t,i)=>t+(+i.amount||0),0));
-const cOut=c=>c.status==='closed'?0:r2((+c.amount||0)-cSum(c.id,'approved'));
+const cOut=c=>c.status==='closed'?0:+c.amount||0;
 const openCus=()=>{let t=0;for(const c of S.cus.values())t+=cOut(c);return r2(t)};
 const pendList=()=>[...S.items.values()].filter(i=>i.status==='pending'&&S.cus.get(i.custody)&&S.cus.get(i.custody).status!=='closed');
 const handList=()=>[...S.cus.values()].filter(c=>c.status==='handed');
@@ -841,7 +841,7 @@ function cusMsg(c){
   return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
     `نفيدكم باستلامكم عهدة مالية من ${S.set.name||'الصندوق'}، وتفاصيلها:`,
     `▪️ المبلغ: ${R(c.amount)}`,...(c.purpose?[`▪️ الغرض: ${c.purpose}`]:[]),`▪️ تاريخ الاستلام: ${dL(c.date||TODAY)}`,'',
-    ...(link?['نرجو تسجيل مصروفات العهدة أول بأول من هذا الرابط، وبعد اعتمادها تنخصم من الصندوق:',link,'']:[]),
+    ...(link?['نرجو تسجيل مصروفات العهدة أول بأول من هذا الرابط:',link,'']:[]),
     'ونرجو الاحتفاظ بالفواتير، وإعادة المبلغ المتبقي بعد الانتهاء.','',
     'شاكرين لكم تعاونكم وأمانتكم 🌹',waSig()].join('\n');
 }
@@ -879,7 +879,7 @@ function renderCus(){
   const nOpen=L.filter(c=>c.status!=='closed').length;
   $('cus-f').innerHTML=`<button type="button" data-cf="open" aria-pressed="${!all}">المفتوحة${nOpen?' ('+Y(nOpen)+')':''}</button><button type="button" data-cf="all" aria-pressed="${all}">الكل</button>`;
   let ap=0;for(const c of L)ap+=cSum(c.id,'approved');const pe=pendList().reduce((t,i)=>t+(+i.amount||0),0);
-  $('cus-sums').innerHTML=L.length?`<span>مع أصحاب العهد الحين: <b>${R(openCus())}</b></span>`+(ap?`<span>المصروفات المعتمدة: <b>${R(ap)}</b></span>`:'')+(pe?`<span class="hot">بانتظار الاعتماد: <b>${R(pe)}</b></span>`:''):'';
+  $('cus-sums').innerHTML=L.length?`<span>مع أصحاب العهد الحين: <b>${R(openCus())}</b></span>`+(ap?`<span>معتمد وينتظر إقفال العهدة: <b>${R(ap)}</b></span>`:'')+(pe?`<span class="hot">بانتظار الاعتماد: <b>${R(pe)}</b></span>`:''):'';
   const t=$('cus-t');
   if(!V.length){t.innerHTML=`<tbody><tr><td class="mute">${!S.seen.mov?'جارٍ التحميل…':all||!L.length?'ما فيه عهد. اضغط «+ عهدة جديدة» لما تعطي أحد مبلغ من الصندوق.':'ما فيه عهد مفتوحة الحين.'}</td></tr></tbody>`;return}
   t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',a=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,r=+c.returned||0;
@@ -916,7 +916,8 @@ function cusView(id){
     :`<p class="mute" style="margin:6px 0 0">ما فيه مصروفات مسجّلة للحين.${link&&!closed?` أرسل الرابط لـ${esc(c.name)} عشان يسجّلها، أو سجّلها أنت من «+ مصروف».`:''}</p>`}
   <div class="acts">${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button><button class="pri" data-a="settle">${handed?'اعتماد التسوية':'تسوية وإغلاق'}</button>${handed?'<button data-a="unhand">رجّعها له مفتوحة</button>':''}`}
   <a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>
-  ${!closed?(link?'<button data-a="copy">نسخ الرابط</button>':'<button data-a="mk">إنشاء رابط</button>'):''}<button data-a="edit">تعديل</button><button data-a="close">إغلاق</button></div>`,async a=>{
+  ${!closed?(link?'<button data-a="copy">نسخ الرابط</button>':'<button data-a="mk">إنشاء رابط</button>'):''}<button data-a="edit">تعديل</button><button class="danger" data-a="drop">حذف العهدة</button><button data-a="close">إغلاق</button></div>
+  ${closed?'':'<p class="mute" style="font-size:13px;margin:10px 0 0">المصروفات المعتمدة ما تنخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>'}`,async a=>{
     if(a.startsWith('f:')){viewFile({op:'file',id:a.slice(2)},()=>cusView(id));return false}
     if(a.startsWith('ok:')){approveDlg(id,a.slice(3));return false}
     if(a.startsWith('no:')){rejectDlg(id,a.slice(3));return false}
@@ -926,26 +927,36 @@ function cusView(id){
     if(a==='copy'){try{await navigator.clipboard.writeText(link);toast('نُسخ رابط العهدة')}catch{prompt('انسخ الرابط:',link)}return false}
     if(a==='unhand'){const cu={...c,status:'open',handed:'',handNote:''};if(await write(()=>db.doc('custody/'+id).set(strip(cu)))){toast(`رجعت العهدة مفتوحة، ويقدر ${c.name} يضيف عليها`);cusView(id)}return false}
     if(a==='mk'){const cu={...c,key:newKey()};if(await write(()=>db.doc('custody/'+id).set(strip(cu))))cusView(id);return false}
-    if(a==='reopen'){const cu={...c,status:'open',spent:null,returned:null,closed:'',move:''},ops=[];
-      if(c.move)ops.push({op:'del',table:'moves',id:c.move});ops.push({op:'set',table:'custody',doc:cu});
-      if(await write(async()=>{await api({op:'write',ops});if(c.move)S.mov.delete(c.move);S.cus.set(id,cu);later()})){toast('رجعت العهدة مفتوحة');cusView(id)}return false}
+    if(a==='reopen'){if(await cusDrop(c,{status:'open',spent:null,returned:null,closed:'',handed:'',handNote:''})){toast('رجعت العهدة مفتوحة، ورجعت مصروفاتها للصندوق لين تقفلها مرة ثانية');cusView(id)}return false}
+    if(a==='drop'){if(!confirm(`بتنحذف عهدة ${c.name} نهائيًا مع كل مصروفاتها وفواتيرها${closed?'، وترجع مصروفاتها اللي انخصمت للصندوق':''}. متأكد؟`))return false;
+      if(await cusDrop(c)){toast(`حُذفت عهدة ${c.name} بالكامل`);closeDlg()}return false}
   });
 }
-async function approveItem(cid,i,g,reason,desc){
-  const c=S.cus.get(cid),mid=uid('v'),mv={id:mid,kind:'out',amount:+i.amount,date:i.date||TODAY,desc:desc||`${i.desc} (عهدة ${c.name})`,group:g,reason,member:null,from:'',created:Date.now()},it={...i,status:'approved',group:g,reason,move:mid,decided:Date.now()};
-  return write(async()=>{await api({op:'write',ops:[{op:'set',table:'moves',doc:mv},{op:'set',table:'cusItems',doc:it}]});S.mov.set(mid,mv);S.items.set(i.id,it);later()});
+async function approveItem(cid,i,g,reason){
+  const it={...i,status:'approved',group:g,reason,decided:Date.now()};
+  return write(async()=>{await api({op:'write',ops:[{op:'set',table:'cusItems',doc:it}]});S.items.set(i.id,it);later()});
+}
+/** all the custody's expenses: approved ones become fund expenses only when the custody is closed */
+function cusMoves(c){return cItems(c.id).filter(i=>i.status==='approved'&&!i.move).map(i=>({i,mv:{id:uid('v'),kind:'out',amount:+i.amount,date:i.date||TODAY,desc:`${i.desc} (عهدة ${c.name})`,group:i.group||'',reason:i.reason||'',member:null,from:'',created:Date.now()}}))}
+async function cusDrop(c,keep){
+  const L=cItems(c.id),mids=[...L.map(i=>i.move).filter(Boolean),...(c.move?[c.move]:[])],ops=mids.map(id=>({op:'del',table:'moves',id}));
+  if(keep){const cu={...c,...keep,move:''},its=L.filter(i=>i.move).map(i=>({...i,move:''}));
+    ops.push(...its.map(i=>({op:'set',table:'cusItems',doc:i})),{op:'set',table:'custody',doc:cu});
+    return write(async()=>{await api({op:'write',ops});for(const m of mids)S.mov.delete(m);for(const i of its)S.items.set(i.id,i);S.cus.set(c.id,cu);later()})}
+  ops.push(...L.map(i=>({op:'del',table:'cusItems',id:i.id})),{op:'del',table:'custody',id:c.id});
+  return write(async()=>{await api({op:'write',ops});for(const m of mids)S.mov.delete(m);for(const i of L)S.items.delete(i.id);S.cus.delete(c.id);later()});
 }
 function approveDlg(cid,iid,after){
   after=after||(()=>cusView(cid));
   const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return after();
   openDlg(`<h3>اعتماد مصروف</h3><p style="margin:6px 0 0"><b>${R(i.amount)}</b>، ${esc(i.desc)}<br><span class="mute">سجّله ${esc(c.name)} بتاريخ ${dL(i.date)}</span></p>
   ${i.file?'<button class="fbtn" data-a="f" style="margin-top:8px">📎 عرض الفاتورة</button>':'<p class="mute" style="font-size:13px;margin:6px 0 0">ما فيه فاتورة مرفقة.</p>'}
-  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">بعد الاعتماد ينضاف المبلغ لمصروفات الصندوق، وينخصم من الرصيد.</p>
+  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">المصروف المعتمد ما ينخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>
   <div class="acts"><button class="pri" data-a="ok">اعتماد</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){after();return false}
     if(a==='f'){viewFile({op:'file',id:iid},()=>approveDlg(cid,iid,after));return false}
     const gp=get();if(!gp)return false;
-    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`اعتُمد ${R(i.amount)}، وانخصم من الصندوق`);after()}return false});
+    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`اعتُمد ${R(i.amount)}، وبينخصم من الصندوق لما تقفل العهدة`);after()}return false});
   const get=grpPicker(lastGrp);
 }
 function rejectDlg(cid,iid,after){
@@ -963,7 +974,7 @@ function staffItemDlg(cid){
   <label for="d-amt">المبلغ</label><input id="d-amt" inputmode="decimal" placeholder="أدخل المبلغ">
   <label for="d-desc">البيان</label><input id="d-desc" maxlength="120" placeholder="مثل: ذبيحة، مويه، إيجار استراحة">
   <label for="d-date">التاريخ</label><input id="d-date" type="date" value="${TODAY}">
-  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">ينسجّل معتمد على طول، وينخصم من الصندوق.</p>
+  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">ينسجّل معتمد على طول، وينخصم من الصندوق لما تقفل العهدة.</p>
   <div class="acts"><button class="pri" data-a="ok">إضافة واعتماد</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){cusView(cid);return false}
     const v=num($('d-amt').value),desc=$('d-desc').value.trim();if(!(v>0)){toast('اكتب المبلغ');return false}if(!desc){toast('اكتب البيان');return false}
@@ -977,12 +988,13 @@ function settleDlg(cid,back){
   openDlg(`<h3>تسوية عهدة ${esc(c.name)}</h3>
   <p class="plan${r<0?' warn':''}">مبلغ العهدة ${R(c.amount)}، والمصروفات المعتمدة ${R(ap)}. ${r>0?`يرجع للصندوق ${R(r)} من ${esc(c.name)}.`:r<0?`صرف أكثر من العهدة، والصندوق يرجّع له ${R(-r)}.`:'صُرفت العهدة كاملة.'}</p>
   <label for="d-date">تاريخ التسوية</label><input id="d-date" type="date" value="${TODAY}">
-  <p class="mute" style="font-size:13px;margin:10px 0 0">بعد الإغلاق ما يقدر ${esc(c.name)} يضيف مصروفات على العهدة. وتقدر تعيد فتحها لو احتجت.</p>
+  <p class="mute" style="font-size:13px;margin:10px 0 0">${ap?`بعد الإغلاق تنخصم المصروفات المعتمدة (${R(ap)}) من رصيد الصندوق. `:''}وما يقدر ${esc(c.name)} يضيف مصروفات على العهدة، وتقدر تعيد فتحها لو احتجت.</p>
   <div class="acts"><button class="pri" data-a="ok">${c.status==='handed'?'اعتماد التسوية وإغلاق العهدة':'إغلاق العهدة'}</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){back();return false}
-    const cu={...c,status:'closed',spent:ap,returned:r,closed:$('d-date').value||TODAY};
-    if(!await write(()=>db.doc('custody/'+cid).set(strip(cu))))return false;
-    waDlg('تمت تسوية العهدة ✅',`أرسل لـ${esc(c.name)} رسالة بالتسوية:`,cu,settleMsg(cu));return false});
+    const cu={...c,status:'closed',spent:ap,returned:r,closed:$('d-date').value||TODAY},M=cusMoves(c),its=M.map(x=>({...x.i,move:x.mv.id}));
+    const ops=[...M.map(x=>({op:'set',table:'moves',doc:x.mv})),...its.map(i=>({op:'set',table:'cusItems',doc:i})),{op:'set',table:'custody',doc:cu}];
+    if(!await write(async()=>{await api({op:'write',ops});for(const x of M)S.mov.set(x.mv.id,x.mv);for(const i of its)S.items.set(i.id,i);S.cus.set(cid,cu);later()}))return false;
+    waDlg('تمت تسوية العهدة ✅',`${ap?`انخصمت مصروفات العهدة (${R(ap)}) من رصيد الصندوق. `:''}أرسل لـ${esc(c.name)} رسالة بالتسوية:`,cu,settleMsg(cu));return false});
 }
 function cusDlg(c){
   let who=c?(c.member&&S.mem.has(c.member)?c.member:OM):'';
@@ -997,10 +1009,8 @@ function cusDlg(c){
   <label for="d-date">تاريخ الاستلام</label><input id="d-date" type="date" value="${esc(c?.date||TODAY)}">
   <div class="acts"><button class="pri" data-a="save">${c?'حفظ':'تسجيل العهدة'}</button>${c?'<button class="danger" data-a="del">حذف العهدة</button><button data-a="back">رجوع</button>':'<button data-a="close">إلغاء</button>'}</div>`,async a=>{
     if(a==='back'){cusView(c.id);return false}
-    if(a==='del'){const L=cItems(c.id);if(L.some(i=>i.status==='approved')){toast('فيها مصروفات معتمدة، ما تقدر تحذفها. تقدر تسوّيها وتغلقها.');return false}
-      if(!confirm(`متأكد تبي تحذف عهدة ${c.name}؟`))return false;
-      const ops=[...L.map(i=>({op:'del',table:'cusItems',id:i.id})),{op:'del',table:'custody',id:c.id}];
-      if(await write(async()=>{await api({op:'write',ops});for(const i of L)S.items.delete(i.id);S.cus.delete(c.id);later()})){toast(`حُذفت عهدة ${c.name}`);return true}return false}
+    if(a==='del'){if(!confirm(`بتنحذف عهدة ${c.name} نهائيًا مع كل مصروفاتها وفواتيرها${c.status==='closed'?'، وترجع مصروفاتها اللي انخصمت للصندوق':''}. متأكد؟`))return false;
+      if(await cusDrop(c)){toast(`حُذفت عهدة ${c.name} بالكامل`);return true}return false}
     if(a!=='save')return;
     if(!who){toast('اختر الشخص اللي استلم العهدة');return false}
     const name=who===OM?$('d-oname').value.trim():S.mem.get(who)?.name;if(!name){toast('اكتب اسم الشخص');return false}

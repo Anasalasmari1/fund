@@ -1,6 +1,6 @@
 /**
  * صندوق ملتقى الأقارب — الجسر بين الموقع وجدول Google Sheets.
- * الإصدار 7: الأدوار وتسجيل الدخول، وتقارير الأعضاء والإعدادات للمبرمج فقط، والعهد مع رابط لتسجيل مصروفاتها وفواتيرها وتسليمها، وكلها تنتظر اعتماد المدير.
+ * الإصدار 8: الأدوار وتسجيل الدخول، وتقارير الأعضاء والإعدادات للمبرمج فقط، والعهد مع رابط لتسجيل مصروفاتها وفواتيرها وتسليمها، وكلها تنتظر اعتماد المدير.
  *
  * بعد لصق هذا الكود:
  *   1. اختر الدالة setup من القائمة فوق واضغط «تشغيل»، ووافق على الصلاحيات (مرة واحدة).
@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 7;
+const VERSION = 8;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -49,8 +49,8 @@ const TABLES = {
 };
 const SETTINGS = {
   sheet: 'الإعدادات',
-  keys: ['name', 'def', 'opening', 'openDate', 'bank', 'bankDate'],
-  labels: ['اسم الصندوق', 'المبلغ الشهري المعتاد', 'الرصيد الافتتاحي', 'تاريخ الرصيد الافتتاحي', 'رصيد البنك', 'تاريخ رصيد البنك']
+  keys: ['name', 'def', 'opening', 'openDate', 'bank', 'bankDate', 'theme'],
+  labels: ['اسم الصندوق', 'المبلغ الشهري المعتاد', 'الرصيد الافتتاحي', 'تاريخ الرصيد الافتتاحي', 'رصيد البنك', 'تاريخ رصيد البنك', 'ألوان الموقع']
 };
 const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank', 'spent', 'returned', 'decided'];
 const MONTH_COLS = ['start', 'end', 'month'];
@@ -88,7 +88,7 @@ function doPost(e) {
   catch (err) { return out_({ ok: false, code: 'bad_request' }); }
   try {
     switch (req.op) {
-      case 'ping': return out_({ ok: true, v: VERSION, name: readSettings_().name || '' });
+      case 'ping': { const st = readSettings_(); return out_({ ok: true, v: VERSION, name: st.name || '', theme: st.theme || '' }); }
       case 'login': return out_(login_(req));
       case 'forgot': return out_(forgot_(req));
       case 'reset': return out_(reset_(req));
@@ -305,7 +305,7 @@ function data_(who) {
       ok: true, v: VERSION, at: Date.now(), me: me,
       cus: own,
       items: items.filter(function (i) { return ids.indexOf(i.custody) >= 0; }),
-      set: { name: set.name || '' },
+      set: { name: set.name || '', theme: set.theme || '' },
       mem: mem.filter(function (m) { return m.id === who.id; }),
       pay: pay.filter(function (p) { return p.member === who.id; }),
       mov: mov.filter(function (v) { return v.kind === 'out'; }).map(function (v) {
@@ -404,7 +404,7 @@ function cusView_(c) {
   const items = readTable_('cusItems').filter(function (i) { return i.custody === c.id; });
   const u = c.by ? readTable_('users').filter(function (x) { return x.id === c.by; })[0] : null;
   return {
-    ok: true, v: VERSION, fund: readSettings_().name || '',
+    ok: true, v: VERSION, fund: readSettings_().name || '', theme: readSettings_().theme || '',
     cus: { id: c.id, name: c.name, amount: c.amount, purpose: c.purpose, date: c.date, status: c.status, spent: c.spent, returned: c.returned, closed: c.closed, handed: c.handed, handNote: c.handNote },
     items: items.map(function (i) { return { id: i.id, amount: i.amount, desc: i.desc, date: i.date, status: i.status, note: i.note, created: i.created, file: !!i.file }; }),
     by: u ? { name: u.name, phone: u.phone, role: u.role } : null

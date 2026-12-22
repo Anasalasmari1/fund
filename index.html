@@ -40,7 +40,7 @@ body:not(.role-staff) [data-for=staff],body:not(.role-member) [data-for=member],
 .kick{margin:0 0 8px;color:var(--bmute);font-size:15px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px}
 .fig{display:flex;flex-direction:column;gap:2px;border-inline-start:1px solid #2a5b6c;padding-inline-start:14px}
-.fig span,.fig small{font-size:14px;color:var(--bmute)}.fig small{font-size:13px}
+.fig span,.fig small{font-size:14px;color:var(--bmute)}.fig small{font-size:13px}.fig small:empty{display:none}
 .fig b{font-size:26px;line-height:1.15;font-weight:700}.fig.big b{font-size:clamp(32px,4.2vw,46px)}.fig.hot b{color:#ff74a6}.fig .u{font-size:17px;font-weight:600;color:var(--bmute)}
 @media(max-width:600px){.top{padding-block:20px 14px;gap:14px}.figs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 12px}.fig b{font-size:22px}.fig.big b{font-size:30px}.fig.big small{display:none}}
 .meter{height:6px;border-radius:3px;background:#2a5b6c;margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--bink);transition:width .4s}
@@ -56,7 +56,7 @@ body:not(.role-staff) [data-for=staff],body:not(.role-member) [data-for=member],
       <h1 id="fund-name">صندوق ملتقى الأقارب</h1>
     </div>
     <div class="figs" id="figs">
-      <div class="fig big"><span id="k-ball">الرصيد الحالي</span><b id="k-bal">—</b><small id="k-baln">المبلغ الذي يجب أن يكون محفوظًا للصندوق</small></div>
+      <div class="fig big"><span id="k-ball">الرصيد الحالي</span><b id="k-bal">—</b><small id="k-baln"></small></div>
       <div class="fig"><span id="k-mlabel">هذا الشهر</span><b id="k-month">—</b><small id="k-msum"></small><div class="meter"><i id="k-bar"></i></div></div>
       <div class="fig" id="k-latebox"><span>المتأخرات</span><b id="k-late">—</b><small id="k-laten"></small></div>
       <div class="fig" id="k-bankbox" hidden><span>مقارنة بالبنك</span><b id="k-bank">—</b><small id="k-bankn"></small></div>
@@ -523,7 +523,7 @@ function renderTop(){
     for(const p of S.pay.values())if(p.month===CUR)got+=+p.amount||0;for(const m of S.mem.values()){const s=stats(m);owed+=s.owed;if(s.owed>0)who++}}
   fig('k-bal',N(bal),'ريال');
   $('k-ball').textContent=(y===cy?'الرصيد الحالي ':y<cy?'الرصيد في نهاية ':'رصيد ')+Y(y);
-  $('k-baln').textContent=y<cy?`رصيد الصندوق لما خلصت سنة ${Y(y)}`:adv?`غير ${R(adv)} مدفوعة مقدّمًا لسنة ${Y(y+1)} وما بعدها`:y>cy?`يشمل المدفوع مقدّمًا عن سنة ${Y(y)}`:'المبلغ الذي يجب أن يكون محفوظًا للصندوق';
+  $('k-baln').textContent=y<cy?`رصيد الصندوق لما خلصت سنة ${Y(y)}`:y>cy?`يشمل المدفوع مقدّمًا عن سنة ${Y(y)}`:'';
   $('k-mlabel').textContent='دفعات '+MN[now.getMonth()];
   $('k-month').textContent=act?`${Y(paidN)} من ${Y(act)}`:'—';
   $('k-msum').textContent=act?`وصل ${R(got)}`:'';

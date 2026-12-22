@@ -914,13 +914,16 @@ function cusView(id){
   ${handed?`<p class="plan warn">سلّم ${esc(c.name)} العهدة في ${dL(c.handed)}${c.handNote?`، وكتب: «${esc(c.handNote)}»`:''}. اعتمد أو ارفض مصروفاتها، وبعدين اضغط «اعتماد التسوية».</p>`:''}
   <div class="cfig"><div><span>مبلغ العهدة</span><b>${R(c.amount)}</b></div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(r<0?'المستحق له':'رجع للصندوق'):'المتبقي معه'}</span><b>${R(closed?Math.abs(r):r2(c.amount-ap))}</b></div></div>
   <h4 class="ch">المصروفات</h4>
-  ${L.length?`<div class="citems">${L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='approved'&&i.group?'، '+esc(grpL(i)):''}${i.status==='rejected'&&i.note?'، '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-a="f:${esc(i.id)}">📎 الفاتورة</button>`:''}</div>${i.status==='pending'&&!closed?`<div class="racts"><button class="pri" data-a="ok:${esc(i.id)}">اعتماد</button><button data-a="no:${esc(i.id)}">رفض</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join('')}</div>`
+  ${L.length?`<div class="citems">${L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='approved'&&i.group?'، '+esc(grpL(i)):''}${i.status==='rejected'&&i.note?'، '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-a="f:${esc(i.id)}">📎 الفاتورة</button>`:''}</div><div class="racts">${i.status==='pending'&&!closed?`<button class="pri" data-a="ok:${esc(i.id)}">اعتماد</button><button data-a="no:${esc(i.id)}">رفض</button>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}<button class="danger" data-a="del:${esc(i.id)}">حذف</button></div></div>`).join('')}</div>`
     :`<p class="mute" style="margin:6px 0 0">ما فيه مصروفات مسجّلة للحين.${link&&!closed?` أرسل الرابط لـ${esc(c.name)} عشان يسجّلها، أو سجّلها أنت من «+ مصروف».`:''}</p>`}
   <div class="acts">${!closed&&L.filter(i=>i.status==='pending').length>1?`<button class="pri" data-a="okall">اعتماد الكل (${Y(L.filter(i=>i.status==='pending').length)})</button>`:''}${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button><button class="pri" data-a="settle">${handed?'اعتماد التسوية':'تسوية وإغلاق'}</button>${handed?'<button data-a="unhand">رجّعها له مفتوحة</button>':''}`}
   <a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>
   ${!closed?(link?'<button data-a="copy">نسخ الرابط</button>':'<button data-a="mk">إنشاء رابط</button>'):''}<button data-a="edit">تعديل</button><button class="danger" data-a="drop">حذف العهدة</button><button data-a="close">إغلاق</button></div>
   ${closed?'':'<p class="mute" style="font-size:13px;margin:10px 0 0">المصروفات المعتمدة ما تنخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>'}`,async a=>{
     if(a.startsWith('f:')){viewFile({op:'file',id:a.slice(2)},()=>cusView(id));return false}
+    if(a.startsWith('del:')){const i=S.items.get(a.slice(4));if(!i)return false;
+      if(!confirm(`تحذف مصروف «${i.desc}» بمبلغ ${R(i.amount)}${i.status==='approved'?' مع إنه معتمد':''}؟${i.move?' وبيرجع مبلغه لرصيد الصندوق.':''}`))return false;
+      if(await delItem(c,i)){toast(`انحذف «${i.desc}»`);cusView(id)}return false}
     if(a==='okall'){approveAllDlg(cItems(id).filter(i=>i.status==='pending').map(i=>i.id),()=>cusView(id));return false}
     if(a.startsWith('ok:')){approveDlg(id,a.slice(3));return false}
     if(a.startsWith('no:')){rejectDlg(id,a.slice(3));return false}
@@ -961,6 +964,21 @@ function approveDlg(cid,iid,after){
     const gp=get();if(!gp)return false;
     if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`اعتُمد ${R(i.amount)}، وبينخصم من الصندوق لما تقفل العهدة`);after()}return false});
   const get=grpPicker(lastGrp);
+}
+async function delItem(c,i){
+  const ops=[];if(i.move)ops.push({op:'del',table:'moves',id:i.move});ops.push({op:'del',table:'cusItems',id:i.id});
+  let cu=null;if(c.status==='closed'&&i.status==='approved'){const sp=r2(cSum(c.id,'approved')-(+i.amount||0));cu={...c,spent:sp,returned:r2(c.amount-sp)};ops.push({op:'set',table:'custody',doc:cu})}
+  return write(async()=>{await api({op:'write',ops});if(i.move)S.mov.delete(i.move);S.items.delete(i.id);if(cu)S.cus.set(c.id,cu);later()});
+}
+/** expenses of custodies that are not closed must not be in the fund yet (older versions deducted them on approval) */
+async function fixEarly(){
+  if(!STAFF()||S.fixing)return;
+  const open=c=>c&&c.status!=='closed',bad=[...S.items.values()].filter(i=>i.move&&open(S.cus.get(i.custody))),badC=[...S.cus.values()].filter(c=>open(c)&&c.move);
+  if(!bad.length&&!badC.length)return;S.fixing=true;
+  let sum=0;for(const i of bad)sum+=+(S.mov.get(i.move)?.amount||0);for(const c of badC)sum+=+(S.mov.get(c.move)?.amount||0);
+  const ops=[...bad.map(i=>({op:'del',table:'moves',id:i.move})),...bad.map(i=>({op:'set',table:'cusItems',doc:{...i,move:''}})),...badC.flatMap(c=>[{op:'del',table:'moves',id:c.move},{op:'set',table:'custody',doc:{...c,move:''}}])];
+  try{await api({op:'write',ops});for(const i of bad){S.mov.delete(i.move);S.items.set(i.id,{...i,move:''})}for(const c of badC){S.mov.delete(c.move);S.cus.set(c.id,{...c,move:''})}later();
+    if(sum)toast(`رجع ${R(sum)} لرصيد الصندوق: مصروفات عهد مفتوحة كانت منخصمة قبل إقفالها`)}catch{}finally{S.fixing=false}
 }
 function approveAllDlg(ids,after){
   const L=ids.map(id=>S.items.get(id)).filter(i=>i&&i.status==='pending'),tot=r2(L.reduce((t,i)=>t+(+i.amount||0),0));if(!L.length)return after();
@@ -1464,6 +1482,7 @@ async function load(){
     S.seen={set:1,mem:1,pay:1,mov:1};S.ok={set:1,mem:1,pay:1,mov:1};S.loadedAt=Date.now();note('');fillSet();applyMode();
     if(first){let t='grid';try{t=sessionStorage.getItem('fund-tab')||'grid'}catch{}show(t)}
     render();if(first&&S.hi){toast(S.hi);S.hi=''}
+    fixEarly();
   }catch(e){
     if(e.code==='auth'){logout('انتهت جلستك، ادخل مرة ثانية');return}
     if(e.code==='bad_password'){S.oldApi=true;logout(OLD);return}

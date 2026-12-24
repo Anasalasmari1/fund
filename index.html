@@ -407,7 +407,7 @@ main>section{padding-block:26px 48px}
         <tr><th>الأعضاء وأرقام جوالاتهم</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>✗</td></tr>
         <tr><th>الإيرادات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>المجموع بس، بدون أسماء</td></tr>
         <tr><th>المصروفات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>عرض</td></tr>
-        <tr><th>العهد ورسائل الواتساب</th><td>✓</td><td>✓</td><td>عهده هو، عرض</td></tr>
+        <tr><th>العهد</th><td>✓</td><td>✓</td><td>عهده هو، عرض</td></tr>
         <tr><th>كشف الحساب</th><td>✓</td><td>✓</td><td>✗</td></tr>
         <tr><th>التقارير وتصدير الإكسل</th><td>كل التقارير</td><td>كل التقارير</td><td>دفعاته ومتأخراته وكشف حسابه، وملخصات الصندوق والمصروفات</td></tr>
         <tr><th>إعدادات الصندوق</th><td>✓</td><td>✗</td><td>✗</td></tr>
@@ -917,22 +917,6 @@ function cusMsg(c){
     'ونرجو الاحتفاظ بالفواتير، وإعادة المبلغ المتبقي بعد الانتهاء.','',
     'شاكرين لكم تعاونكم وأمانتكم 🌹',waSig()].join('\n');
 }
-function settleMsg(c){
-  const r=+c.returned||0;
-  return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
-    `تمت تسوية العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,
-    `▪️ مبلغ العهدة: ${R(cTot(c))}`,+c.spent>0?`▪️ المصروفات المعتمدة: ${R(c.spent)}`:'▪️ لم يُصرف منها شيء',
-    r>0?`▪️ المُعاد للصندوق: ${R(r)}`:r<0?`▪️ المستحق لكم من الصندوق: ${R(-r)}`:'▪️ صُرفت العهدة كاملة',
-    `▪️ تاريخ التسوية: ${dL(c.closed||TODAY)}`,'',
-    'جزاكم الله خيرًا على جهدكم وأمانتكم 🌹',waSig()].join('\n');
-}
-function addMsg(c,x){const link=cusLink(c),after=r2(cTot(c)+(x.status==='received'?0:+x.amount||0));
-  return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
-    `نفيدكم بإضافة مبلغ على عهدتكم${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيله:`,
-    `▪️ المبلغ المضاف: ${R(x.amount)}`,...(x.note?[`▪️ ملاحظة: ${x.note}`]:[]),`▪️ مبلغ العهدة بعد الإضافة: ${R(after)}`,'',
-    ...(link?['نرجو تأكيد استلامكم للمبلغ من هذا الرابط، بالضغط على «نعم، استلمته»:',link,'']:[]),
-    'شاكرين لكم تعاونكم 🌹',waSig()].join('\n');
-}
 const cusOld=()=>(S.apiV||0)<5;
 function renderPend(){
   const pi=STAFF()?pendList().length:0,ph=STAFF()?handList().length:0,pr=STAFF()?refList().length:0,n=pi+ph+pr,b=$('pend');b.hidden=!n;
@@ -968,7 +952,7 @@ function renderCus(){
   t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',a=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,r=+c.returned||0;
     return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?esc(c.purpose):'<span class="mute">—</span>'}</td><td class="n">${R(cTot(c))}${cAddSum(c.id,'asked')?`<div class="mute" style="font-weight:400;font-size:13px">+ ${N(cAddSum(c.id,'asked'))} ينتظر تأكيده</div>`:''}</td>
     <td>${c.status==='handed'?`<span class="tag warn">سلّمها، تنتظر التسوية</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، والباقي معه ${N(r2(cTot(c)-a))}</div>`:closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:`<span class="tag">مفتوحة</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، ومعه ${N(r2(cTot(c)-a))}</div>`}</td>
-    <td class="racts"><button class="${pn||c.status==='handed'?'pri':''}" data-cv="${esc(c.id)}">${pn||c.status==='handed'?'اعتماد':'فتح'}</button><a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a></td></tr>`}).join('')}</tbody>`;
+    <td class="racts"><button class="${pn||c.status==='handed'?'pri':''}" data-cv="${esc(c.id)}">${pn||c.status==='handed'?'اعتماد':'فتح'}</button></td></tr>`}).join('')}</tbody>`;
 }
 $('cus-f').addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(b){S.cusAll=b.dataset.cf==='all';renderCus()}});
 $('cus-t').addEventListener('click',e=>{const b=e.target.closest('[data-cv]');if(b)cusView(b.dataset.cv)});
@@ -994,12 +978,12 @@ function cusView(id){
   openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${c.purpose?esc(c.purpose)+'، ':''}استلمها ${dL(c.date)}${closed?`، وتسوّت ${dL(c.closed)}`:''}</p>
   ${handed?`<p class="plan warn">سلّم ${esc(c.name)} العهدة في ${dL(c.handed)}${c.handNote?`، وكتب: «${esc(c.handNote)}»`:''}. اعتمد أو ارفض مصروفاتها، وبعدين اضغط «اعتماد التسوية».</p>`:''}
   <div class="cfig"><div><span>مبلغ العهدة</span><b>${R(tot)}</b>${aRecv?`<small>${N(c.amount)} + ${N(aRecv)} إضافات</small>`:''}</div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}${aAsk?`<div class="w"><span>إضافة تنتظر تأكيده</span><b>${R(aAsk)}</b></div>`:''}<div><span>${closed?(r<0?'المستحق له':'رجع للصندوق'):'المتبقي معه'}</span><b>${R(closed?Math.abs(r):r2(tot-ap))}</b></div></div>
-  ${A.length?`<h4 class="ch">الإضافات على العهدة</h4><div class="citems">${A.map(x=>`<div class="ci ${x.status==='asked'?'pending':x.status==='refused'?'rejected':''}"><div><b>+ ${R(x.amount)}</b> ${x.note?esc(x.note):''}<small>أضيفت ${dms(x.created)}${x.status==='received'?`، واستلمها ${dms(x.answered)}`:x.status==='refused'?`، وقال إنه ما استلمها (${dms(x.answered)})`:''}</small></div><div class="racts">${x.status==='asked'?`<span class="tag warn">ينتظر تأكيد استلامه</span><a class="wa" href="${esc(waLink(c.phone,addMsg(c,x)))}" target="_blank" rel="noopener">${WAI}واتساب</a><button class="danger" data-a="adel:${esc(x.id)}">إلغاء</button>`:x.status==='refused'?`<span class="tag warn">قال ما استلمها</span><button data-a="aask:${esc(x.id)}">اسأله مرة ثانية</button><button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`:`<span class="tag">استلمها ✓</span>${closed?'':`<button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`}`}</div></div>`).join('')}</div>`:''}
+  ${A.length?`<h4 class="ch">الإضافات على العهدة</h4><div class="citems">${A.map(x=>`<div class="ci ${x.status==='asked'?'pending':x.status==='refused'?'rejected':''}"><div><b>+ ${R(x.amount)}</b> ${x.note?esc(x.note):''}<small>أضيفت ${dms(x.created)}${x.status==='received'?`، واستلمها ${dms(x.answered)}`:x.status==='refused'?`، وقال إنه ما استلمها (${dms(x.answered)})`:''}</small></div><div class="racts">${x.status==='asked'?`<span class="tag warn">ينتظر تأكيد استلامه</span><button class="danger" data-a="adel:${esc(x.id)}">إلغاء</button>`:x.status==='refused'?`<span class="tag warn">قال ما استلمها</span><button data-a="aask:${esc(x.id)}">اسأله مرة ثانية</button><button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`:`<span class="tag">استلمها ✓</span>${closed?'':`<button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`}`}</div></div>`).join('')}</div>`:''}
   <h4 class="ch">المصروفات</h4>
   ${L.length?`<div class="citems">${L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='approved'&&i.group?'، '+esc(grpL(i)):''}${i.status==='rejected'&&i.note?'، '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-a="f:${esc(i.id)}">📎 الفاتورة</button>`:''}</div><div class="racts">${i.status==='pending'&&!closed?`<button class="pri" data-a="ok:${esc(i.id)}">اعتماد</button><button data-a="no:${esc(i.id)}">رفض</button>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}<button class="danger" data-a="del:${esc(i.id)}">حذف</button></div></div>`).join('')}</div>`
     :`<p class="mute" style="margin:6px 0 0">ما فيه مصروفات مسجّلة للحين.${link&&!closed?` أرسل الرابط لـ${esc(c.name)} عشان يسجّلها، أو سجّلها أنت من «+ مصروف».`:''}</p>`}
   <div class="acts">${!closed&&L.filter(i=>i.status==='pending').length>1?`<button class="pri" data-a="okall">اعتماد الكل (${Y(L.filter(i=>i.status==='pending').length)})</button>`:''}${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button>${c.status==='open'?'<button data-a="topup">+ إضافة مبلغ</button>':''}<button class="pri" data-a="settle">${handed?'اعتماد التسوية':'تسوية وإغلاق'}</button>${handed?'<button data-a="unhand">رجّعها له مفتوحة</button>':''}`}
-  <a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>
+  ${closed?'':`<a class="wa" href="${esc(waLink(c.phone,cusMsg(c)))}" target="_blank" rel="noopener">${WAI}إرسال العهدة بالواتساب</a>`}
   ${!closed?(link?'<button data-a="copy">نسخ الرابط</button>':'<button data-a="mk">إنشاء رابط</button>'):''}<button data-a="edit">تعديل</button><button class="danger" data-a="drop">حذف العهدة</button><button data-a="close">إغلاق</button></div>
   ${closed?'':'<p class="mute" style="font-size:13px;margin:10px 0 0">المصروفات المعتمدة ما تنخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>'}`,async a=>{
     if(a.startsWith('f:')){viewFile({op:'file',id:a.slice(2)},()=>cusView(id));return false}
@@ -1015,7 +999,7 @@ function cusView(id){
       if(!confirm(x.status==='received'?`تحذف إضافة ${R(x.amount)}؟ بينقص مبلغ العهدة بقدرها.`:x.status==='asked'?`تلغي إضافة ${R(x.amount)}؟`:`تحذف إضافة ${R(x.amount)}؟`))return false;
       if(await write(async()=>{await api({op:'write',ops:[{op:'del',table:'cusAdds',id:x.id}]});S.adds.delete(x.id);later()})){toast(x.status==='asked'?'انلغت الإضافة':'انحذفت الإضافة');cusView(id)}return false}
     if(a.startsWith('aask:')){const x=S.adds.get(a.slice(5));if(!x)return false;const nx={...x,status:'asked',answered:null};
-      if(await write(async()=>{await api({op:'write',ops:[{op:'set',table:'cusAdds',doc:nx}]});S.adds.set(x.id,nx);later()}))waDlg('رجعت تنتظر تأكيده ✅',`أرسل لـ${esc(c.name)} الرسالة مرة ثانية عشان يأكّد استلام ${R(x.amount)}:`,c,addMsg(c,nx));return false}
+      if(await write(async()=>{await api({op:'write',ops:[{op:'set',table:'cusAdds',doc:nx}]});S.adds.set(x.id,nx);later()})){toast(`رجعت تنتظر تأكيد ${c.name} من رابط العهدة`);cusView(id)}return false}
     if(a==='settle'){if(cItems(id).some(i=>i.status==='pending')){toast('فيه مصروفات بانتظار الاعتماد، اعتمدها أو ارفضها أول');return false}
       if(cAdds(id).some(x=>x.status==='asked')){toast(`فيه إضافة ما أكّد ${c.name} استلامها، انتظر تأكيده أو ألغها`);return false}settleDlg(id);return false}
     if(a==='edit'){cusDlg(c);return false}
@@ -1031,17 +1015,17 @@ function addDlg(cid){
   const c=S.cus.get(cid);if(!c)return;
   if((S.apiV||0)<9){openDlg(`<h3>إضافة مبلغ على العهدة</h3><p class="plan warn">عشان تقدر تضيف مبلغ على العهدة، حدّث كود Apps Script للإصدار 9.</p><div class="acts"><button data-a="back">رجوع</button></div>`,a=>{if(a==='back'){cusView(cid);return false}});return}
   openDlg(`<h3>إضافة مبلغ على عهدة ${esc(c.name)}</h3>
-  <p class="mute" style="margin:6px 0 0">مبلغ العهدة الحين ${R(cTot(c))}. بنرسل لـ${esc(c.name)} طلب يأكّد فيه إنه استلم المبلغ، وما ينضاف على العهدة إلا بعد ما يضغط «نعم، استلمته».</p>
+  <p class="mute" style="margin:6px 0 0">مبلغ العهدة الحين ${R(cTot(c))}. يطلع لـ${esc(c.name)} في رابط العهدة طلب يأكّد فيه إنه استلم المبلغ، وما ينضاف على العهدة إلا بعد ما يضغط «نعم، استلمته».</p>
   <label for="d-amt">المبلغ المضاف <span class="opt req">مطلوب</span></label>${amtChips('d-q',[[50],[100],[200],[500],[1000]],'')}
   <input id="d-amt" inputmode="decimal" placeholder="أو اكتب مبلغًا آخر" style="margin-top:8px">
   <label for="d-anote">ملاحظة <span class="opt">اختياري</span></label><input id="d-anote" maxlength="120" placeholder="مثل: زيادة لشراء الثلج والمويه">
-  <div class="acts"><button class="pri" data-a="save">إضافة وإرسال طلب التأكيد</button><button data-a="back">رجوع</button></div>`,async a=>{
+  <div class="acts"><button class="pri" data-a="save">إضافة المبلغ</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){cusView(cid);return false}
     if(a!=='save')return;
     const v=num($('d-amt').value);if(!(v>0)){toast('اختر المبلغ أو اكتبه');return false}
     const x={id:uid('a'),custody:cid,amount:v,note:$('d-anote').value.trim(),status:'asked',created:Date.now(),answered:null,by:S.me?.id||''};
     if(!await write(async()=>{await api({op:'write',ops:[{op:'set',table:'cusAdds',doc:x}]});S.adds.set(x.id,x);later()}))return false;
-    waDlg('انضاف المبلغ وينتظر تأكيده ✅',`أرسل لـ${esc(c.name)} هذي الرسالة عشان يأكّد إنه استلم ${R(v)}. المبلغ ما ينحسب على العهدة إلا بعد تأكيده.`,c,addMsg(c,x));return false});
+    toast(`انضاف ${R(v)}، وينتظر تأكيد ${c.name} من رابط العهدة`);cusView(cid);return false});
   bindAmt('d-q','d-amt');
 }
 async function approveItem(cid,i,g,reason){
@@ -1133,7 +1117,7 @@ function settleDlg(cid,back){
     const cu={...c,status:'closed',spent:ap,returned:r,closed:$('d-date').value||TODAY},M=cusMoves(c),its=M.map(x=>({...x.i,move:x.mv.id}));
     const ops=[...M.map(x=>({op:'set',table:'moves',doc:x.mv})),...its.map(i=>({op:'set',table:'cusItems',doc:i})),{op:'set',table:'custody',doc:cu}];
     if(!await write(async()=>{await api({op:'write',ops});for(const x of M)S.mov.set(x.mv.id,x.mv);for(const i of its)S.items.set(i.id,i);S.cus.set(cid,cu);later()}))return false;
-    waDlg('تمت تسوية العهدة ✅',`${ap?`انخصمت مصروفات العهدة (${R(ap)}) من رصيد الصندوق. `:''}أرسل لـ${esc(c.name)} رسالة بالتسوية:`,cu,settleMsg(cu));return false});
+    toast(`تمت تسوية عهدة ${c.name}${ap?`، وانخصمت مصروفاتها (${R(ap)}) من رصيد الصندوق`:''}`);back();return false});
 }
 function cusDlg(c){
   let who=c?(c.member&&S.mem.has(c.member)?c.member:OM):'';
@@ -1206,7 +1190,7 @@ function renderCP(){
   $('cp-fig').innerHTML=`<div><span>مبلغ العهدة</span><b>${R(T)}</b>${recv?`<small>${N(c.amount)} + ${N(recv)} إضافات</small>`:''}</div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(+c.returned<0?'لك من الصندوق':'رجع للصندوق'):left<0?'تجاوزت العهدة بـ':'المتبقي معك'}</span><b>${R(closed?Math.abs(+c.returned||0):Math.abs(left))}</b></div>`;
   const to0=esc(by?.name||'مدير الصندوق');
   $('cp-ask').innerHTML=(closed?'':ask.map(a=>`<div class="ask"><p style="margin:0">أضاف لك ${to0} مبلغ <b>${R(a.amount)}</b> على هذي العهدة${a.note?`، وكتب: «${esc(a.note)}»`:''}.</p><p style="margin:8px 0 0;font-weight:700">هل استلمت المبلغ؟</p><div class="acts"><button type="button" class="pri" data-ry="${esc(a.id)}">نعم، استلمته</button><button type="button" data-rn="${esc(a.id)}">لا، ما استلمته</button></div></div>`).join(''))+
-    (cpAns?`<div class="ask done"><p style="margin:0">${cpAns.ok?`تم، وانضاف ${R(cpAns.a.amount)} على عهدتك، وصار مبلغها ${R(T)} ✅`:`سجّلنا إنك ما استلمت ${R(cpAns.a.amount)}، والمدير بيشوف ردّك.`}</p><div class="acts"><a class="wa" href="${esc(waLink(by?.phone||'',['السلام عليكم ورحمة الله',cpAns.ok?`استلمت المبلغ المضاف على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}: ${R(cpAns.a.amount)}، وصار مبلغ العهدة ${R(T)}.`:`وصلني طلب تأكيد استلام ${R(cpAns.a.amount)} على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وأنا ما استلمته للحين.`,'',c.name].join('\n')))}" target="_blank" rel="noopener">${WAI}أبلغ ${to0} بالواتساب</a></div></div>`:'');
+    (cpAns?`<div class="ask done"><p style="margin:0">${cpAns.ok?`تم، وانضاف ${R(cpAns.a.amount)} على عهدتك، وصار مبلغها ${R(T)} ✅`:`سجّلنا إنك ما استلمت ${R(cpAns.a.amount)}، والمدير بيشوف ردّك.`}</p></div>`:'');
   const D=A.filter(a=>a.status!=='asked');
   $('cp-adds').innerHTML=D.length?`<p class="mute small" style="margin:10px 0 0">${D.map(a=>`${a.status==='received'?'✓':'✗'} إضافة ${R(a.amount)}${a.note?` («${esc(a.note)}»)`:''}: ${a.status==='received'?'استلمتها':'قلت إنك ما استلمتها'} ${dms(a.answered)}`).join('<br>')}</p>`:'';
   $('cp-form-box').hidden=!isOpen;$('cp-closed').hidden=isOpen;$('cp-hand-box').hidden=!isOpen||(cpData.v||0)<7;
@@ -1215,12 +1199,7 @@ function renderCP(){
   const L=I.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0));
   $('cp-file-box').hidden=(cpData.v||0)<6;
   $('cp-list').innerHTML=L.length?L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='rejected'&&i.note?'، السبب: '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-cf="${esc(i.id)}">📎 الفاتورة</button>`:''}</div>${i.status==='pending'&&isOpen?`<div class="racts"><span class="tag warn">بانتظار الاعتماد</span><button data-ce="${esc(i.id)}">تعديل</button><button data-cd="${esc(i.id)}">حذف</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد ✓':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join(''):'<p class="mute" style="margin:0">ما سجّلت مصروفات للحين.</p>';
-  const nb=$('cp-notify'),to=esc(by?.name||'مدير الصندوق');
-  if(handed){const msg=['السلام عليكم ورحمة الله',`سلّمت العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,`▪️ مبلغ العهدة: ${R(T)}`,`▪️ المصروفات المسجّلة: ${R(r2(ap+pe))}`,left>=0?`▪️ الباقي معي للصندوق: ${R(left)}`:`▪️ صرفت زيادة: ${R(-left)}`,...(c.handNote?[`▪️ ملاحظة: ${c.handNote}`]:[]),'',`تقدر تعتمد التسوية من الموقع: ${BASE}`,'',c.name].join('\n');
-    nb.innerHTML=`<a class="wa big" href="${esc(waLink(by?.phone||'',msg))}" target="_blank" rel="noopener">${WAI}أبلغ ${to} بالواتساب</a><p class="mute" style="font-size:13px;margin:6px 0 0">عشان يعتمد تسوية العهدة.</p>`}
-  else if(P.length&&isOpen){const msg=['السلام عليكم ورحمة الله',`سجّلت مصروفات على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وهي بانتظار اعتمادك:`,...P.map(i=>`▪️ ${i.desc}: ${R(i.amount)}`),`المجموع: ${R(pe)}`,'',`تقدر تعتمدها من الموقع: ${BASE}`,'',c.name].join('\n');
-    nb.innerHTML=`<a class="wa big" href="${esc(waLink(by?.phone||'',msg))}" target="_blank" rel="noopener">${WAI}أبلغ ${esc(by?.name||'مدير الصندوق')} بالواتساب</a><p class="mute" style="font-size:13px;margin:6px 0 0">عشان يعتمد المصروفات اللي سجّلتها.</p>`}
-  else nb.innerHTML='';
+  $('cp-notify').innerHTML='';
 }
 $('cp-form').addEventListener('submit',async e=>{
   e.preventDefault();const v=num($('cp-amt').value),desc=$('cp-desc').value.trim(),go=$('cp-go');

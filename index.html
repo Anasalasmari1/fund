@@ -78,6 +78,7 @@ body:not(.role-staff) [data-for=staff],body:not(.role-member) [data-for=member],
     <button data-t="sum" data-for="member" aria-selected="false">ملخص الصندوق</button>
     <button data-t="led" data-for="staff" aria-selected="false">كشف الحساب</button>
     <button data-t="rep" aria-selected="false">التقارير</button>
+    <button data-t="rol" data-for="dev" aria-selected="false">الرتب</button>
     <button data-t="set" data-for="dev" aria-selected="false">الإعدادات</button>
   </nav>
 </header>
@@ -101,6 +102,10 @@ body.cusmode #figs,body.cusmode #nav,body.cusmode #abar,body.cusmode #login,body
 .pbar{background:var(--soft);border-bottom:1px solid var(--acc)}
 .cusp{max-width:640px;margin:24px auto 56px}
 .cfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0 4px}
+.rsum{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 14px}.rs{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:8px 16px;background:var(--card);font-weight:600}.rs b{font-size:22px}.rs-dev b,.rs-manager b{color:var(--accT)}
+.tag.rt-dev{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:700}.tag.rt-manager{background:var(--soft);border-color:var(--acc);color:var(--accT);font-weight:700}
+.rolepick{display:grid;gap:8px;margin-top:14px}.rolepick button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 14px;min-height:0}.rolepick button span{font-weight:400;font-size:13px;color:var(--mute)}.rolepick button[aria-checked=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);background:var(--soft)}.rolepick button:disabled{opacity:.5}
+.perm-box{margin-top:14px}.perm-box summary{cursor:pointer;font-weight:700;font-size:17px}
 .pin{letter-spacing:.5em;font-size:20px;text-align:center}.pinv{font-size:18px;letter-spacing:.2em}.pinrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}.pinrow button{min-height:38px;padding:4px 12px;font-size:14px}
 .ask{border:1.5px solid var(--acc);background:var(--soft);border-radius:14px;padding:14px 16px;margin-top:16px}.ask .acts{margin-top:12px}.ask.done{border-style:dashed}.cfig small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 .cfig div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field)}.cfig span{display:block;font-size:13px;color:var(--mute)}.cfig b{font-size:18px}.cfig .w{background:var(--soft);border-color:var(--acc)}
@@ -158,7 +163,7 @@ a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 <section id="login" class="wrap">
   <form id="f-login" class="card login" novalidate>
     <h2>تسجيل الدخول</h2>
-    <p class="hint">العضو يدخل برقم جواله والرقم السري (4 أرقام) اللي يعطيه له مدير الصندوق. مدير الصندوق والمبرمج يدخلون بالجوال أو الإيميل، ثم كلمة السر.</p>
+    <p class="hint">العضو يدخل برقم جواله ورقمه السري. وأول مرة يدخل برمز التفعيل اللي يعطيه له مدير الصندوق، ويختار رقمه السري بنفسه. مدير الصندوق والمبرمج يدخلون بالجوال أو الإيميل، ثم كلمة السر.</p>
     <label for="l-id">رقم الجوال أو الإيميل</label>
     <input id="l-id" class="ltr" dir="ltr" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="05xxxxxxxx">
     <div id="l-pw-box" hidden>
@@ -168,9 +173,16 @@ a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
       <button type="button" id="l-forgot" class="linkb">نسيت كلمة السر؟</button>
     </div>
     <div id="l-pin-box" hidden>
-      <label for="l-pin">الرقم السري</label>
+      <label for="l-pin">الرقم السري <span class="opt">أو رمز التفعيل أول مرة</span></label>
       <input id="l-pin" class="ltr pin" dir="ltr" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" placeholder="••••">
-      <p class="mute small" style="margin-top:6px">نسيت رقمك السري؟ كلّم مدير الصندوق يعطيك رقم جديد.</p>
+      <p class="mute small" style="margin-top:6px">نسيت رقمك السري؟ كلّم مدير الصندوق يعطيك رمز تفعيل جديد.</p>
+    </div>
+    <div id="l-new-box" hidden>
+      <p class="plan" style="margin-top:14px">أهلًا! هذا أول دخول لك. اختر رقم سري من 4 أرقام تحفظه، وتدخل فيه كل مرة. ورمز التفعيل ما يشتغل بعدها.</p>
+      <label for="l-new1">رقمك السري الجديد</label>
+      <input id="l-new1" class="ltr pin" dir="ltr" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••">
+      <label for="l-new2">أعد كتابته</label>
+      <input id="l-new2" class="ltr pin" dir="ltr" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••">
     </div>
     <button class="pri" id="l-go">دخول</button>
     <p id="l-msg" class="lmsg" role="alert"></p>
@@ -363,6 +375,31 @@ main>section{padding-block:26px 48px}
 .perm{font-size:14px;min-width:520px}.perm tbody th{text-align:start;font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}.perm td{font-size:14px}
 #users-card .head button.pri{margin-top:0}
 </style>
+<section id="t-rol" hidden>
+  <div class="head"><h2>الرتب</h2><button type="button" id="add-staff">+ مدير أو مبرمج من خارج الأعضاء</button></div>
+  <p class="hint">غيّر رتبة أي شخص: عضو، أو مدير الصندوق، أو مبرمج تقني. العضو اللي ترقّيه يبقى عضو يدفع اشتراكه عادي، بس يدخل بكلمة سر وتصير عنده صلاحيات الإدارة. هذي الصفحة تظهر لك بس.</p>
+  <div class="rsum" id="rol-sum"></div>
+  <div class="card"><input id="rol-q" type="search" placeholder="ابحث بالاسم أو الجوال" aria-label="ابحث في الأشخاص" style="max-width:340px"><table id="rol-t" class="list stack" style="margin-top:12px"></table></div>
+  <details class="card perm-box"><summary>وش يقدر يسوي كل واحد؟</summary>
+    <div class="scroll" style="margin-top:10px"><table class="list perm">
+      <thead><tr><th></th><th>المبرمج التقني</th><th>مدير الصندوق</th><th>العضو</th></tr></thead>
+      <tbody>
+        <tr><th>الدخول</th><td>الإيميل أو الجوال + كلمة السر اللي يختارها بنفسه</td><td>الجوال أو الإيميل + كلمة السر اللي يختارها بنفسه</td><td>رقم الجوال + رقمه السري اللي يختاره بنفسه</td></tr>
+        <tr><th>نسيت كلمة السر</th><td>رمز على الإيميل</td><td>رمز على الإيميل</td><td>المدير يعطيه رمز تفعيل، ويختار رقم جديد</td></tr>
+        <tr><th>الأرقام اللي فوق</th><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th>جدول الدفعات</th><td>كل الأعضاء + تعديل</td><td>كل الأعضاء + تعديل</td><td>صفه هو بس، عرض</td></tr>
+        <tr><th>الأعضاء وأرقام جوالاتهم</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>✗</td></tr>
+        <tr><th>الإيرادات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>المجموع بس، بدون أسماء</td></tr>
+        <tr><th>المصروفات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>عرض</td></tr>
+        <tr><th>العهد</th><td>✓</td><td>✓</td><td>عهده هو، عرض</td></tr>
+        <tr><th>كشف الحساب</th><td>✓</td><td>✓</td><td>✗</td></tr>
+        <tr><th>التقارير وتصدير الإكسل</th><td>كل التقارير</td><td>كل التقارير</td><td>دفعاته ومتأخراته وكشف حسابه، وملخصات الصندوق والمصروفات</td></tr>
+        <tr><th>إعدادات الصندوق</th><td>✓</td><td>✗</td><td>✗</td></tr>
+        <tr><th>الرتب</th><td>✓</td><td>✗</td><td>✗</td></tr>
+      </tbody></table></div>
+  </details>
+</section>
+
 <section id="t-set" hidden>
   <h2>الإعدادات</h2>
   <style>
@@ -400,31 +437,6 @@ main>section{padding-block:26px 48px}
     </fieldset>
     <button class="pri" id="s-save">حفظ الإعدادات</button>
   </form>
-  <div class="card set">
-    <h3>الأدوار والصلاحيات</h3>
-    <p>هذا اللي يقدر يسويه كل دور في الموقع.</p>
-    <div class="scroll" style="margin-top:10px"><table class="list perm">
-      <thead><tr><th></th><th>المبرمج التقني</th><th>مدير الصندوق</th><th>العضو</th></tr></thead>
-      <tbody>
-        <tr><th>الدخول</th><td>الإيميل أو الجوال + كلمة السر</td><td>الجوال أو الإيميل + كلمة السر</td><td>رقم الجوال بس</td></tr>
-        <tr><th>نسيت كلمة السر</th><td>رمز على الإيميل</td><td>رمز على الإيميل</td><td>ما يحتاج</td></tr>
-        <tr><th>الأرقام اللي فوق</th><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><th>جدول الدفعات</th><td>كل الأعضاء + تعديل</td><td>كل الأعضاء + تعديل</td><td>صفه هو بس، عرض</td></tr>
-        <tr><th>الأعضاء وأرقام جوالاتهم</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>✗</td></tr>
-        <tr><th>الإيرادات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>المجموع بس، بدون أسماء</td></tr>
-        <tr><th>المصروفات</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>عرض</td></tr>
-        <tr><th>العهد</th><td>✓</td><td>✓</td><td>عهده هو، عرض</td></tr>
-        <tr><th>كشف الحساب</th><td>✓</td><td>✓</td><td>✗</td></tr>
-        <tr><th>التقارير وتصدير الإكسل</th><td>كل التقارير</td><td>كل التقارير</td><td>دفعاته ومتأخراته وكشف حسابه، وملخصات الصندوق والمصروفات</td></tr>
-        <tr><th>إعدادات الصندوق</th><td>✓</td><td>✗</td><td>✗</td></tr>
-        <tr><th>إضافة المستخدمين وحذفهم</th><td>✓</td><td>✗</td><td>✗</td></tr>
-      </tbody></table></div>
-  </div>
-  <div class="card set" id="users-card" data-for="dev">
-    <div class="head"><h3>المستخدمون</h3><button type="button" id="add-user" class="pri">+ إضافة مستخدم</button></div>
-    <p>مدير الصندوق والمبرمج يدخلون بالجوال أو الإيميل وكلمة السر. الإيميل مطلوب، لأن رمز استعادة كلمة السر يوصل عليه. هذا القسم يظهر لك بس.</p>
-    <table id="users-t" class="list stack" style="margin-top:12px"></table>
-  </div>
 </section>
 </main>
 
@@ -438,7 +450,7 @@ dialog::backdrop{background:#06222e99}
 </style>
 <style>
 /* ---------- الرياض الليلي (emerald skin) ---------- */
-:root[data-skin=emerald]{color-scheme:dark;--band-a:#03161a;--band-b:#0b3a33;--glow:rgba(46,204,143,.18);--gold:rgba(46,204,143,.25);--acc:#2ecc8f;--accT:#5be3ab;--soft:#0f3a2e;--p1:#041519;--p2:#06201f;--bg:#041519;--ink:#e3f4ec;--card:#0a2327;--field:#071c20;--line:#1d433f;--mute:#8fb3a8;--band:#0a2327;--bink:#eaf7f1;--bmute:#9cc0b4;--warn:#ff4f8b;--warnT:#ff86ad;--warnS:#3a1426;--sky:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 160'%3E%3Cg fill='none' stroke='%232ecc8f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%0A%3Cpath d='M0 152H300' stroke-opacity='.5'/%3E%0A%3Cg stroke-opacity='.85'%3E%3Cpath d='M176 152L181 22Q196 58 211 22L216 152Z'/%3E%3Cpath d='M186 34H206'/%3E%3Cpath d='M196 70V152M188 80V152M204 80V152' stroke-opacity='.4' stroke-width='1'/%3E%3C/g%3E%0A%3Cg stroke-opacity='.7'%3E%3Cpath d='M252 152L262 56H266L276 152Z'/%3E%3Ccircle cx='264' cy='84' r='7'/%3E%3Cpath d='M264 56V32'/%3E%3C/g%3E%0A%3Cg stroke-opacity='.45'%3E%3Cpath d='M120 152V96H144V152M148 152V112H168V152M222 152V100H240V152M282 152V118H298V152M98 152V122H116V152'/%3E%3Cpath d='M126 104H138M126 114H138M126 124H138M126 134H138M226 110H236M226 120H236M226 130H236' stroke-width='1'/%3E%3C/g%3E%0A%3Cg stroke-opacity='.8'%3E%3Cg transform='translate(40 0) scale(1 1)'%3E%3Cpath d='M0 150Q-3 122 4 100' stroke-width='2.4'/%3E%3Cpath d='M4 100Q-8 90-20 96M4 100Q-6 84-15 78M4 100Q6 84 2 74M4 100Q16 86 26 86M4 100Q18 96 24 106M4 100Q-4 98-8 110'/%3E%3C/g%3E%3Cg transform='translate(78 0) scale(0.8 1)'%3E%3Cpath d='M0 150Q-3 122 4 100' stroke-width='2.4'/%3E%3Cpath d='M4 100Q-8 90-20 96M4 100Q-6 84-15 78M4 100Q6 84 2 74M4 100Q16 86 26 86M4 100Q18 96 24 106M4 100Q-4 98-8 110'/%3E%3C/g%3E%3Cg transform='translate(240 0) scale(0.9 1)'%3E%3Cpath d='M0 150Q-3 122 4 100' stroke-width='2.4'/%3E%3Cpath d='M4 100Q-8 90-20 96M4 100Q-6 84-15 78M4 100Q6 84 2 74M4 100Q16 86 26 86M4 100Q18 96 24 106M4 100Q-4 98-8 110'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3C/svg%3E");--waves:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cdefs%3E%0A%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%232ecc8f' stop-opacity='.20'/%3E%3Cstop offset='.6' stop-color='%232ecc8f' stop-opacity='.05'/%3E%3Cstop offset='1' stop-color='%232ecc8f' stop-opacity='0'/%3E%3C/linearGradient%3E%0A%3ClinearGradient id='b' x1='1' y1='0' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%232ecc8f' stop-opacity='.18'/%3E%3Cstop offset='.7' stop-color='%232ecc8f' stop-opacity='.03'/%3E%3Cstop offset='1' stop-color='%232ecc8f' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%0A%3Cpath d='M0 80C220 40 380 210 640 170S1080 40 1440 120V0H0Z' fill='url(%23a)'/%3E%0A%3Cpath d='M0 150C260 110 420 280 700 230S1100 110 1440 190' fill='none' stroke='%232ecc8f' stroke-opacity='.18' stroke-width='2'/%3E%0A%3Cpath d='M0 190C280 160 460 320 760 270S1150 170 1440 240' fill='none' stroke='%232ecc8f' stroke-opacity='.08' stroke-width='1.5'/%3E%0A%3Cpath d='M1440 760C1220 700 1060 860 760 820S300 760 0 840V900H1440Z' fill='url(%23b)'/%3E%0A%3Cpath d='M1440 700C1200 650 1020 800 720 760S260 700 0 780' fill='none' stroke='%232ecc8f' stroke-opacity='.14' stroke-width='2'/%3E%0A%3C/svg%3E");--bandw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 260' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%232ecc8f' stop-opacity='.16'/%3E%3Cstop offset='.55' stop-color='%232ecc8f' stop-opacity='.03'/%3E%3Cstop offset='1' stop-color='%232ecc8f' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%0A%3Cpath d='M0 260V170C190 130 330 220 540 205S880 120 1040 165 1300 240 1440 225V260Z' fill='url(%23g)'/%3E%0A%3Cpath d='M0 125C230 80 430 200 720 165S1150 55 1440 105' fill='none' stroke='%232ecc8f' stroke-opacity='.16' stroke-width='1.5'/%3E%0A%3Cpath d='M0 160C250 125 460 235 760 200S1180 95 1440 150' fill='none' stroke='%232ecc8f' stroke-opacity='.08' stroke-width='1.2'/%3E%3C/svg%3E");--i-wallet:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2'/%3E%3Cpath d='M3 7h16a2 2 0 0 1 2 2v2'/%3E%3Cpath d='M21 11h-4a2 2 0 0 0 0 4h4z'/%3E%3C/svg%3E");--i-clock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");--i-cal:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01'/%3E%3C/svg%3E");--i-bank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10l9-6 9 6M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 21h18'/%3E%3C/svg%3E");--i-users:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.8.7 2.9 2.4 3.2 5.2'/%3E%3C/svg%3E");--i-in:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E");--i-out:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14V3M7.5 7.5 12 3l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E");--i-case:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='18' height='13' rx='2'/%3E%3Cpath d='M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12.5h18'/%3E%3C/svg%3E");--i-chart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M7 16v-5M12 16V7M17 16v-8'/%3E%3C/svg%3E");--i-ledger:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'/%3E%3C/svg%3E");--i-rep:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/%3E%3Cpath d='M14 3v6h6M9 17v-3M12 17v-6M15 17v-2'/%3E%3C/svg%3E");--i-set:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M19 18h1'/%3E%3Ccircle cx='16' cy='6' r='2.4'/%3E%3Ccircle cx='10' cy='12' r='2.4'/%3E%3Ccircle cx='17' cy='18' r='2.4'/%3E%3C/svg%3E");--i-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E")}
+:root[data-skin=emerald]{color-scheme:dark;--band-a:#03161a;--band-b:#0b3a33;--glow:rgba(46,204,143,.18);--gold:rgba(46,204,143,.25);--acc:#2ecc8f;--accT:#5be3ab;--soft:#0f3a2e;--p1:#041519;--p2:#06201f;--bg:#041519;--ink:#e3f4ec;--card:#0a2327;--field:#071c20;--line:#1d433f;--mute:#8fb3a8;--band:#0a2327;--bink:#eaf7f1;--bmute:#9cc0b4;--warn:#ff4f8b;--warnT:#ff86ad;--warnS:#3a1426;--sky:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 160'%3E%3Cg fill='none' stroke='%232ecc8f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%0A%3Cpath d='M0 152H300' stroke-opacity='.5'/%3E%0A%3Cg stroke-opacity='.85'%3E%3Cpath d='M176 152L181 22Q196 58 211 22L216 152Z'/%3E%3Cpath d='M186 34H206'/%3E%3Cpath d='M196 70V152M188 80V152M204 80V152' stroke-opacity='.4' stroke-width='1'/%3E%3C/g%3E%0A%3Cg stroke-opacity='.7'%3E%3Cpath d='M252 152L262 56H266L276 152Z'/%3E%3Ccircle cx='264' cy='84' r='7'/%3E%3Cpath d='M264 56V32'/%3E%3C/g%3E%0A%3Cg stroke-opacity='.45'%3E%3Cpath d='M120 152V96H144V152M148 152V112H168V152M222 152V100H240V152M282 152V118H298V152M98 152V122H116V152'/%3E%3Cpath d='M126 104H138M126 114H138M126 124H138M126 134H138M226 110H236M226 120H236M226 130H236' stroke-width='1'/%3E%3C/g%3E%0A%3Cg stroke-opacity='.8'%3E%3Cg transform='translate(40 0) scale(1 1)'%3E%3Cpath d='M0 150Q-3 122 4 100' stroke-width='2.4'/%3E%3Cpath d='M4 100Q-8 90-20 96M4 100Q-6 84-15 78M4 100Q6 84 2 74M4 100Q16 86 26 86M4 100Q18 96 24 106M4 100Q-4 98-8 110'/%3E%3C/g%3E%3Cg transform='translate(78 0) scale(0.8 1)'%3E%3Cpath d='M0 150Q-3 122 4 100' stroke-width='2.4'/%3E%3Cpath d='M4 100Q-8 90-20 96M4 100Q-6 84-15 78M4 100Q6 84 2 74M4 100Q16 86 26 86M4 100Q18 96 24 106M4 100Q-4 98-8 110'/%3E%3C/g%3E%3Cg transform='translate(240 0) scale(0.9 1)'%3E%3Cpath d='M0 150Q-3 122 4 100' stroke-width='2.4'/%3E%3Cpath d='M4 100Q-8 90-20 96M4 100Q-6 84-15 78M4 100Q6 84 2 74M4 100Q16 86 26 86M4 100Q18 96 24 106M4 100Q-4 98-8 110'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3C/svg%3E");--waves:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cdefs%3E%0A%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%232ecc8f' stop-opacity='.20'/%3E%3Cstop offset='.6' stop-color='%232ecc8f' stop-opacity='.05'/%3E%3Cstop offset='1' stop-color='%232ecc8f' stop-opacity='0'/%3E%3C/linearGradient%3E%0A%3ClinearGradient id='b' x1='1' y1='0' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%232ecc8f' stop-opacity='.18'/%3E%3Cstop offset='.7' stop-color='%232ecc8f' stop-opacity='.03'/%3E%3Cstop offset='1' stop-color='%232ecc8f' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%0A%3Cpath d='M0 80C220 40 380 210 640 170S1080 40 1440 120V0H0Z' fill='url(%23a)'/%3E%0A%3Cpath d='M0 150C260 110 420 280 700 230S1100 110 1440 190' fill='none' stroke='%232ecc8f' stroke-opacity='.18' stroke-width='2'/%3E%0A%3Cpath d='M0 190C280 160 460 320 760 270S1150 170 1440 240' fill='none' stroke='%232ecc8f' stroke-opacity='.08' stroke-width='1.5'/%3E%0A%3Cpath d='M1440 760C1220 700 1060 860 760 820S300 760 0 840V900H1440Z' fill='url(%23b)'/%3E%0A%3Cpath d='M1440 700C1200 650 1020 800 720 760S260 700 0 780' fill='none' stroke='%232ecc8f' stroke-opacity='.14' stroke-width='2'/%3E%0A%3C/svg%3E");--bandw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 260' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%232ecc8f' stop-opacity='.16'/%3E%3Cstop offset='.55' stop-color='%232ecc8f' stop-opacity='.03'/%3E%3Cstop offset='1' stop-color='%232ecc8f' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%0A%3Cpath d='M0 260V170C190 130 330 220 540 205S880 120 1040 165 1300 240 1440 225V260Z' fill='url(%23g)'/%3E%0A%3Cpath d='M0 125C230 80 430 200 720 165S1150 55 1440 105' fill='none' stroke='%232ecc8f' stroke-opacity='.16' stroke-width='1.5'/%3E%0A%3Cpath d='M0 160C250 125 460 235 760 200S1180 95 1440 150' fill='none' stroke='%232ecc8f' stroke-opacity='.08' stroke-width='1.2'/%3E%3C/svg%3E");--i-wallet:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2'/%3E%3Cpath d='M3 7h16a2 2 0 0 1 2 2v2'/%3E%3Cpath d='M21 11h-4a2 2 0 0 0 0 4h4z'/%3E%3C/svg%3E");--i-clock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");--i-cal:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01'/%3E%3C/svg%3E");--i-bank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10l9-6 9 6M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 21h18'/%3E%3C/svg%3E");--i-users:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.8.7 2.9 2.4 3.2 5.2'/%3E%3C/svg%3E");--i-in:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E");--i-out:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14V3M7.5 7.5 12 3l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E");--i-case:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='18' height='13' rx='2'/%3E%3Cpath d='M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12.5h18'/%3E%3C/svg%3E");--i-chart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M7 16v-5M12 16V7M17 16v-8'/%3E%3C/svg%3E");--i-ledger:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'/%3E%3C/svg%3E");--i-rep:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/%3E%3Cpath d='M14 3v6h6M9 17v-3M12 17v-6M15 17v-2'/%3E%3C/svg%3E");--i-set:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M19 18h1'/%3E%3Ccircle cx='16' cy='6' r='2.4'/%3E%3Ccircle cx='10' cy='12' r='2.4'/%3E%3Ccircle cx='17' cy='18' r='2.4'/%3E%3C/svg%3E");--i-shield:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E");--i-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E")}
 [data-skin=emerald] body::before{background:var(--waves) center/100% 100% no-repeat,radial-gradient(900px 520px at 100% 0%,rgba(46,204,143,.10),transparent 65%),radial-gradient(900px 600px at 0% 100%,rgba(46,204,143,.08),transparent 65%),linear-gradient(180deg,#03141a,#05201f 50%,#03141a)}
 [data-skin=emerald] .band{background:var(--bandw) center bottom/100% 100% no-repeat,radial-gradient(640px 320px at 92% 0%,rgba(46,204,143,.16),transparent 70%),radial-gradient(760px 380px at 0% 130%,rgba(46,204,143,.14),transparent 70%),linear-gradient(160deg,#04181c 0%,#072a2b 55%,#04181c 100%);box-shadow:inset 0 -1px 0 rgba(46,204,143,.22)}
 [data-skin=emerald] .top{position:relative}[data-skin=emerald] .top>*{position:relative}
@@ -457,7 +469,7 @@ dialog::backdrop{background:#06222e99}
 [data-skin=emerald] .fig>span::before,[data-skin=emerald] main h2::before,[data-skin=emerald] #ab-txt::before{content:"";display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-inline-end:.45em;background:var(--acc);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
 [data-skin=emerald] main h2::before{width:1em;height:1em;vertical-align:-.12em}
 [data-skin=emerald] .fig.big>span{--ic:var(--i-wallet)}[data-skin=emerald] .fig:nth-child(2)>span{--ic:var(--i-clock)}[data-skin=emerald] #k-latebox>span{--ic:var(--i-cal)}[data-skin=emerald] #k-bankbox>span{--ic:var(--i-bank)}
-[data-skin=emerald] #t-grid h2{--ic:var(--i-cal)}[data-skin=emerald] #t-mem h2{--ic:var(--i-users)}[data-skin=emerald] #t-inc h2{--ic:var(--i-in)}[data-skin=emerald] #t-exp h2{--ic:var(--i-out)}[data-skin=emerald] #t-cus h2{--ic:var(--i-case)}[data-skin=emerald] #t-sum h2{--ic:var(--i-chart)}[data-skin=emerald] #t-led h2{--ic:var(--i-wallet)}[data-skin=emerald] #t-rep h2{--ic:var(--i-rep)}[data-skin=emerald] #t-set h2{--ic:var(--i-set)}[data-skin=emerald] #ab-txt{--ic:var(--i-info)}
+[data-skin=emerald] #t-grid h2{--ic:var(--i-cal)}[data-skin=emerald] #t-mem h2{--ic:var(--i-users)}[data-skin=emerald] #t-inc h2{--ic:var(--i-in)}[data-skin=emerald] #t-exp h2{--ic:var(--i-out)}[data-skin=emerald] #t-cus h2{--ic:var(--i-case)}[data-skin=emerald] #t-sum h2{--ic:var(--i-chart)}[data-skin=emerald] #t-led h2{--ic:var(--i-wallet)}[data-skin=emerald] #t-rep h2{--ic:var(--i-rep)}[data-skin=emerald] #t-set h2{--ic:var(--i-set)}[data-skin=emerald] #t-rol h2{--ic:var(--i-shield)}[data-skin=emerald] #ab-txt{--ic:var(--i-info)}
 [data-skin=emerald] .lbar{background:transparent;border:0;padding:14px 16px 0}
 [data-skin=emerald] #abar>.wrap{max-width:1208px;background:rgba(10,35,39,.82);border:1px solid var(--line);border-radius:14px;padding:8px 14px}
 [data-skin=emerald] .card{background:rgba(10,35,39,.86);border-color:var(--line);box-shadow:0 18px 40px -26px #000}
@@ -698,42 +710,43 @@ function renderMem(){
   const t=$('mem-t'),L=mems();$('mem-n').textContent=L.length?'('+Y(L.length)+')':'';
   const act=L.filter(m=>!m.end||m.end>=CUR),noPh=act.filter(m=>!m.phone).length,noPin=pinOn()?act.filter(m=>m.phone&&!m.hasPin).length:0,mp=$('mem-ph');mp.hidden=!(noPh||noPin)||!S.seen.mem;
   mp.innerHTML=[noPh?(noPh===1?'عضو واحد بدون رقم جوال، وما يقدر يدخل الموقع إلا بعد ما تضيف رقمه من «تعديل».':`${Y(noPh)} من الأعضاء بدون رقم جوال، وما يقدرون يدخلون الموقع إلا بعد ما تضيف أرقامهم من «تعديل».`):'',
-    noPin?`${noPin===1?'عضو واحد ما له رقم سري':`${Y(noPin)} من الأعضاء ما لهم رقم سري`}، وما يقدرون يدخلون إلا بعد ما تعطيهم رقم. <button type="button" class="pri" id="pin-bulk" style="margin-inline-start:6px">توليد أرقام سرية لهم</button>`:''].filter(Boolean).join('<br>');
+    noPin?`${noPin===1?'عضو واحد ما عنده رمز تفعيل':`${Y(noPin)} من الأعضاء ما عندهم رموز تفعيل`}، وما يقدرون يدخلون إلا فيه. <button type="button" class="pri" id="pin-bulk" style="margin-inline-start:6px">توليد رموز تفعيل لهم</button>`:''].filter(Boolean).join('<br>');
   if(!L.length){t.innerHTML=`<tbody><tr><td class="mute">${S.seen.mem?'لا يوجد أعضاء بعد. اضغط «إضافة عضو».':'جارٍ التحميل…'}</td></tr></tbody>`;return}
   t.innerHTML=`<thead><tr><th>الاسم</th><th>الجوال</th>${pinOn()?'<th>الرقم السري</th>':''}<th>الشهري</th><th>من</th><th>الحالة</th><th>مجموع ما دفع</th><th>متأخر عليه</th><th class="edit"></th></tr></thead><tbody>${L.map(m=>{const s=stats(m);
-    return`<tr><td class="n">${esc(m.name)}${m.note?`<div class="mute" style="font-weight:400;font-size:13px">${esc(m.note)}</div>`:''}</td><td>${m.phone?`<span dir="ltr">${esc(m.phone)}</span>`:'<span class="tag warn">بدون رقم</span>'}</td>${pinOn()?`<td>${m.hasPin?'<span class="tag">محدد ✓</span>':'<span class="tag warn">ما له رقم</span>'}</td>`:''}<td>${R(m.amount)}</td><td>${ymL(m.start||CUR)}</td><td><span class="tag">${m.end?(m.end<CUR?'توقف بعد '+ymL(m.end):'حتى '+ymL(m.end)):'مستمر'}</span></td><td>${R(s.paid)}</td><td>${s.owed?`<span class="hot">${R(s.owed)}</span>${lateBtn(m,s.late)}`:'—'}</td><td class="edit"><button data-e="${esc(m.id)}">تعديل</button></td></tr>`}).join('')}</tbody>`;
+    return`<tr><td class="n">${esc(m.name)}${m.note?`<div class="mute" style="font-weight:400;font-size:13px">${esc(m.note)}</div>`:''}</td><td>${m.phone?`<span dir="ltr">${esc(m.phone)}</span>`:'<span class="tag warn">بدون رقم</span>'}</td>${pinOn()?`<td>${pinTag(m)}</td>`:''}<td>${R(m.amount)}</td><td>${ymL(m.start||CUR)}</td><td><span class="tag">${m.end?(m.end<CUR?'توقف بعد '+ymL(m.end):'حتى '+ymL(m.end)):'مستمر'}</span></td><td>${R(s.paid)}</td><td>${s.owed?`<span class="hot">${R(s.owed)}</span>${lateBtn(m,s.late)}`:'—'}</td><td class="edit"><button data-e="${esc(m.id)}">تعديل</button></td></tr>`}).join('')}</tbody>`;
 }
 $('mem-t').addEventListener('click',e=>{const l=e.target.closest('[data-late]');if(l){const lm=S.mem.get(l.dataset.late);if(lm)lateDlg(lm);return}const b=e.target.closest('[data-e]');const m=b&&S.mem.get(b.dataset.e);if(m)memDlg(m)});
 $('add-mem').addEventListener('click',()=>addMemDlg());
 $('mem-ph').addEventListener('click',e=>{if(e.target.closest('#pin-bulk'))pinBulkDlg()});
 const pinOn=()=>(S.apiV||0)>=10;
+const pinTag=m=>!m.hasPin?'<span class="tag warn">ما له رقم</span>':m.pinTemp?'<span class="tag">عنده رمز تفعيل، ما دخل للحين</span>':'<span class="tag">اختار رقمه ✓</span>';
 const BADPIN=new Set(['0000','1111','2222','3333','4444','5555','6666','7777','8888','9999','1234','4321','1212','0123','9876','2580']);
 const newPin=()=>{const a=new Uint32Array(1);let p;do{crypto.getRandomValues(a);p=String(a[0]%10000).padStart(4,'0')}while(BADPIN.has(p));return p};
-async function savePins(list){return write(async()=>{await api({op:'write',ops:[{op:'pin',list}]});for(const x of list){const m=S.mem.get(x.id);if(m)S.mem.set(x.id,{...m,hasPin:true})}later()})}
+async function savePins(list){return write(async()=>{await api({op:'write',ops:[{op:'pin',list}]});for(const x of list){const m=S.mem.get(x.id);if(m)S.mem.set(x.id,{...m,hasPin:true,pinTemp:true})}later()})}
 function pinShow(rows,back){
-  const txt=rows.map(r=>`${r.name}${r.phone?' ('+r.phone+')':''}: ${r.pin}`).join('\n');
-  openDlg(`<h3>${rows.length===1?'الرقم السري الجديد':'الأرقام السرية الجديدة'} ✅</h3>
-  <p class="plan warn">انسخها الحين وبلّغ كل عضو برقمه. الأرقام تنحفظ مشفّرة، فما تقدر تشوفها مرة ثانية، لكن تقدر تعطي أي عضو رقم جديد متى ما احتجت.</p>
-  <div class="scroll"><table class="list"><thead><tr><th>العضو</th><th>الجوال</th><th>الرقم السري</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="n">${esc(r.name)}</td><td dir="ltr">${esc(r.phone||'—')}</td><td class="n pinv" dir="ltr">${r.pin}</td></tr>`).join('')}</tbody></table></div>
-  <div class="acts"><button class="pri" data-a="copy">نسخ ${rows.length===1?'الرقم':'القائمة'}</button><button data-a="${back?'back':'close'}">${back?'رجوع':'تم'}</button></div>`,async a=>{
+  const txt=rows.length===1?`رمز التفعيل لدخول موقع ${S.set.name||'الصندوق'}: ${rows[0].pin}\nالرابط: ${BASE}\nادخل بجوالك وهذا الرمز، وبعدها اختر رقمك السري بنفسك.`:rows.map(r=>`${r.name}${r.phone?' ('+r.phone+')':''}: ${r.pin}`).join('\n');
+  openDlg(`<h3>${rows.length===1?'رمز التفعيل':'رموز التفعيل'} ✅</h3>
+  <p class="plan warn">انسخها الحين وأعطِ كل عضو رمزه. أول ما يدخل فيه، يختار رقمه السري بنفسه والرمز ما يشتغل بعدها. الرموز تنحفظ مشفّرة، فما تقدر تشوفها مرة ثانية، لكن تقدر تعطي أي عضو رمز جديد متى ما احتجت.</p>
+  <div class="scroll"><table class="list"><thead><tr><th>العضو</th><th>الجوال</th><th>رمز التفعيل</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="n">${esc(r.name)}</td><td dir="ltr">${esc(r.phone||'—')}</td><td class="n pinv" dir="ltr">${r.pin}</td></tr>`).join('')}</tbody></table></div>
+  <div class="acts"><button class="pri" data-a="copy">نسخ ${rows.length===1?'الرسالة':'القائمة'}</button><button data-a="${back?'back':'close'}">${back?'رجوع':'تم'}</button></div>`,async a=>{
     if(a==='back'){back();return false}
-    if(a==='copy'){try{await navigator.clipboard.writeText(rows.length===1?rows[0].pin:txt);toast('نُسخ')}catch{prompt('انسخ:',rows.length===1?rows[0].pin:txt)}return false}
+    if(a==='copy'){try{await navigator.clipboard.writeText(txt);toast('نُسخ')}catch{prompt('انسخ:',txt)}return false}
   });
 }
 function pinBulkDlg(){
-  const L=mems().filter(m=>(!m.end||m.end>=CUR)&&m.phone&&!m.hasPin);if(!L.length){toast('كل الأعضاء عندهم أرقام سرية');return}
-  openDlg(`<h3>توليد أرقام سرية</h3><p class="mute" style="margin:6px 0 0">بنعطي ${L.length===1?'عضو واحد':`${Y(L.length)} أعضاء`} أرقام سرية عشوائية من 4 أرقام، وبعدها تطلع لك القائمة تنسخها وتبلّغهم.</p>
+  const L=mems().filter(m=>(!m.end||m.end>=CUR)&&m.phone&&!m.hasPin);if(!L.length){toast('كل الأعضاء عندهم أرقام سرية أو رموز تفعيل');return}
+  openDlg(`<h3>توليد رموز تفعيل</h3><p class="mute" style="margin:6px 0 0">بنعطي ${L.length===1?'عضو واحد':`${Y(L.length)} أعضاء`} رموز تفعيل من 4 أرقام، وتطلع لك القائمة تنسخها وتعطيهم. كل عضو يدخل برمزه مرة وحدة، ويختار رقمه السري بنفسه.</p>
   <ul style="margin:10px 0 0;padding-inline-start:20px">${L.map(m=>`<li>${esc(m.name)}</li>`).join('')}</ul>
   <div class="acts"><button class="pri" data-a="go">توليد وحفظ</button><button data-a="close">إلغاء</button></div>`,async a=>{
     if(a!=='go')return;const rows=L.map(m=>({id:m.id,name:m.name,phone:m.phone,pin:newPin()}));
     if(!await savePins(rows.map(r=>({id:r.id,pin:r.pin}))))return false;pinShow(rows);return false});
 }
 function pinSetDlg(m){
-  openDlg(`<h3>رقم سري لـ${esc(m.name)}</h3><p class="mute" style="margin:6px 0 0">${m.hasPin?'عنده رقم سري، والرقم الجديد يلغي القديم ويطلّعه من أي جهاز داخل فيه.':'ما عنده رقم سري للحين، وما يقدر يدخل الموقع إلا فيه.'}</p>
-  <label for="d-pin">الرقم السري (4 أرقام)</label><div class="filebox"><input id="d-pin" class="ltr pin" dir="ltr" inputmode="numeric" maxlength="4" value="${newPin()}" style="max-width:140px"><button type="button" id="d-regen">رقم ثاني</button></div>
-  <div class="acts"><button class="pri" data-a="save">حفظ الرقم</button><button data-a="back">رجوع</button></div>`,async a=>{
+  openDlg(`<h3>رمز تفعيل لـ${esc(m.name)}</h3><p class="mute" style="margin:6px 0 0">${m.hasPin?'الرمز الجديد يلغي رقمه السري القديم ويطلّعه من أي جهاز داخل فيه.':'ما عنده رقم سري للحين، وما يقدر يدخل الموقع إلا برمز تفعيل.'} يدخل بالرمز مرة وحدة، ويختار رقمه السري بنفسه.</p>
+  <label for="d-pin">رمز التفعيل (4 أرقام)</label><div class="filebox"><input id="d-pin" class="ltr pin" dir="ltr" inputmode="numeric" maxlength="4" value="${newPin()}" style="max-width:140px"><button type="button" id="d-regen">رقم ثاني</button></div>
+  <div class="acts"><button class="pri" data-a="save">حفظ الرمز</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){memDlg(m);return false}
-    if(a!=='save')return;const pin=pinVal('d-pin');if(pin.length!==4){toast('الرقم السري لازم يكون 4 أرقام');return false}
+    if(a!=='save')return;const pin=pinVal('d-pin');if(pin.length!==4){toast('الرمز لازم يكون 4 أرقام');return false}
     if(!await savePins([{id:m.id,pin}]))return false;pinShow([{name:m.name,phone:m.phone,pin}],()=>memDlg(S.mem.get(m.id)||m));return false});
   $('d-regen').onclick=()=>{$('d-pin').value=newPin()};
 }
@@ -761,7 +774,7 @@ function memDlg(m){
   <p class="mute" style="margin:0">دفع إلى الحين ${R(s.paid)}${s.owed?`، <span class="hot">ومتأخر عليه ${R(s.owed)} (${mCount(s.late)})</span>`:'، وما عليه متأخرات'}</p>
   <label for="d-name">الاسم</label><input id="d-name" maxlength="80" value="${esc(m.name)}">
   ${phField(m.phone,'للدخول للموقع')}
-  ${pinOn()?`<div class="pinrow"><span>الرقم السري: ${m.hasPin?'<span class="tag">محدد ✓</span>':'<span class="tag warn">ما له رقم</span>'}</span><button type="button" data-a="pin">${m.hasPin?'رقم سري جديد':'إعطاء رقم سري'}</button></div>`:''}
+  ${pinOn()?`<div class="pinrow"><span>الرقم السري: ${pinTag(m)}</span><button type="button" data-a="pin">${m.hasPin?'رمز تفعيل جديد':'إعطاء رمز تفعيل'}</button></div>`:''}
   <label for="d-amt">المبلغ الشهري</label><input id="d-amt" inputmode="decimal" value="${esc(m.amount)}">
   <p class="mute" style="font-size:13px;margin:4px 0 0">تغيير المبلغ لا يغيّر الدفعات المسجّلة سابقًا.</p>
   <label for="d-sm">بداية الاشتراك</label><div class="two">${mSel('d-sm',sm)}${ySel('d-sy',sy,'سنة البداية')}</div>
@@ -1486,13 +1499,66 @@ $('f-set').addEventListener('submit',async e=>{
   if([def,opening,bank].includes(undefined))return toast('أحد المبالغ غير صحيح');
   if(await write(()=>db.doc('fund/settings').set({...S.set,name:$('s-name').value.trim(),def:def??100,opening,openDate:$('s-odate').value||'',bank,bankDate:$('s-bdate').value||''}))){S.dirty=false;toast('حُفظت الإعدادات')}
 });
-function renderUsers(){
-  if(S.role!=='dev')return;const t=$('users-t'),L=[...S.users.values()].sort((a,b)=>(a.created||0)-(b.created||0));
-  if(!L.length){t.innerHTML='<tbody><tr><td class="mute">ما فيه مستخدمون.</td></tr></tbody>';return}
-  t.innerHTML=`<thead><tr><th>الاسم</th><th>الدور</th><th>الجوال</th><th>الإيميل</th><th></th></tr></thead><tbody>${L.map(u=>`<tr><td class="n">${esc(u.name)}${u.id===S.me?.id?' <span class="mute" style="font-weight:400">(أنت)</span>':''}</td><td><span class="tag">${ROLE[u.role]||''}</span></td><td>${u.phone?`<span dir="ltr">${esc(u.phone)}</span>`:'—'}</td><td><span dir="ltr">${esc(u.email)}</span></td><td><button data-u="${esc(u.id)}">تعديل</button></td></tr>`).join('')}</tbody>`;
+/* ---------- roles (dev only) ---------- */
+const RDESC={member:'يدخل بجواله ورقمه السري، ويشوف حسابه ومصروفات الصندوق.',manager:'يدخل بجواله أو إيميله وكلمة السر، ويدير الدفعات والأعضاء والعهد والتقارير.',dev:'كل صلاحيات المدير، وفوقها الإعدادات والرتب.'};
+function people(){
+  const U=[...S.users.values()],used=new Set(),out=[];
+  for(const m of mems()){const u=U.find(x=>x.member===m.id)||U.find(x=>!x.member&&m.phone&&x.phone===m.phone);if(u)used.add(u.id);out.push({m,u,role:u?u.role:'member',name:m.name,phone:m.phone||u?.phone||''})}
+  for(const u of U)if(!used.has(u.id))out.push({m:null,u,role:u.role,name:u.name,phone:u.phone||u.email||''});
+  return out;
 }
-$('users-t').addEventListener('click',e=>{const b=e.target.closest('[data-u]');const u=b&&S.users.get(b.dataset.u);if(u)userDlg(u)});
-$('add-user').addEventListener('click',()=>userDlg(null));
+let RP=[];
+function renderRoles(){
+  if(S.role!=='dev')return;
+  const P=people(),n=k=>P.filter(p=>p.role===k).length,q=($('rol-q').value||'').trim(),ord={dev:0,manager:1,member:2};
+  $('rol-sum').innerHTML=[['dev','مبرمج تقني'],['manager','مدير الصندوق'],['member','عضو']].map(([k,l])=>`<span class="rs rs-${k}">${l}<b>${Y(n(k))}</b></span>`).join('');
+  RP=P.filter(p=>!q||p.name.includes(q)||String(p.phone).includes(q)).sort((a,b)=>ord[a.role]-ord[b.role]||(a.m?.created||0)-(b.m?.created||0));
+  $('rol-t').innerHTML=RP.length?`<thead><tr><th>الاسم</th><th>الجوال</th><th>الرتبة</th><th></th></tr></thead><tbody>${RP.map((p,i)=>{const me=p.u&&p.u.id===S.me?.id;
+    return`<tr><td class="n">${esc(p.name)}${me?' <span class="mute" style="font-weight:400">(أنت)</span>':''}${!p.m?'<div class="mute" style="font-weight:400;font-size:13px">مو عضو في الصندوق</div>':p.m.end&&p.m.end<CUR?'<div class="mute" style="font-weight:400;font-size:13px">اشتراكه متوقف</div>':''}</td><td>${p.phone?`<span dir="ltr">${esc(p.phone)}</span>`:'—'}</td><td><span class="tag rt rt-${p.role}">${ROLE[p.role]}</span></td><td class="racts">${me?'':`<button class="${p.role==='member'?'':'pri'}" data-rp="${i}">تغيير الرتبة</button>`}${p.u?`<button data-ru="${esc(p.u.id)}">بيانات الدخول</button>`:''}</td></tr>`}).join('')}</tbody>`:`<tbody><tr><td class="mute">${q?'ما فيه أحد بهذا الاسم أو الرقم.':'ما فيه أحد.'}</td></tr></tbody>`;
+}
+$('rol-t').addEventListener('click',e=>{const b=e.target.closest('[data-rp],[data-ru]');if(!b)return;if(b.dataset.ru){const u=S.users.get(b.dataset.ru);if(u)userDlg(u);return}const p=RP[+b.dataset.rp];if(p)roleDlg(p)});
+$('rol-q').addEventListener('input',renderRoles);
+$('add-staff').addEventListener('click',()=>userDlg(null));
+function credShow(name,r,phone,email){
+  const txt=[`صرت ${ROLE[r]} في موقع ${S.set.name||'الصندوق'}.`,`الرابط: ${BASE}`,`ادخل ${phone?`بجوالك ${phone} أو `:'ب'}إيميلك ${email}، وأول مرة يوصلك رمز على إيميلك وتختار كلمة السر بنفسك.`].join('\n');
+  openDlg(`<h3>صار ${esc(name)} ${ROLE[r]} ✅</h3><p class="plan">قل له يدخل الموقع بجواله أو إيميله، وأول مرة يوصله رمز على إيميله ويختار كلمة السر بنفسه. وإذا تبي، انسخ له هذي الرسالة:</p><div class="wamsg">${esc(txt)}</div>
+  <div class="acts"><button class="pri" data-a="copy">نسخ</button><button data-a="close">تم</button></div>`,async a=>{if(a==='copy'){try{await navigator.clipboard.writeText(txt);toast('نُسخ')}catch{prompt('انسخ:',txt)}return false}});
+}
+function roleDlg(p){
+  let r=p.role;const isStaff=!!p.u;
+  if((S.apiV||0)<11&&!isStaff){openDlg(`<h3>تغيير الرتبة</h3><p class="plan warn">عشان تقدر ترقّي عضو، حدّث كود Apps Script للإصدار 11.</p><div class="acts"><button data-a="close">إغلاق</button></div>`,()=>{});return}
+  openDlg(`<h3>رتبة ${esc(p.name)}</h3><p class="mute" style="margin:4px 0 0">رتبته الحين: ${ROLE[p.role]}</p>
+  <div class="rolepick" id="d-rp" role="radiogroup" aria-label="الرتبة">${['member','manager','dev'].map(k=>`<button type="button" role="radio" data-rk="${k}" aria-checked="${r===k}"${k==='member'&&!p.m?' disabled':''}><b>${ROLE[k]}</b><span>${k==='member'&&!p.m?'ما ينفع، لأنه مو مسجّل عضو في الصندوق.':RDESC[k]}</span></button>`).join('')}</div>
+  <div id="d-new" hidden>
+    <h4 class="ch">بيانات الدخول</h4>
+    ${phField(p.phone,'للدخول')}
+    <label for="d-mail">الإيميل <span class="opt req">مطلوب</span></label><input id="d-mail" type="email" class="ltr" dir="ltr" autocapitalize="off" placeholder="name@gmail.com">
+    <p class="mute" style="font-size:13px;margin:4px 0 0">لو نسي كلمة السر، يوصله رمز الاستعادة على إيميله.</p>
+    <p class="plan" style="margin-top:12px">ما تحتاج تعطيه كلمة سر. أول ما يدخل الموقع، يوصله رمز على إيميله ويختار كلمة السر بنفسه.</p>
+  </div>
+  <p class="plan" id="d-rnote" hidden></p>
+  <div class="acts"><button class="pri" data-a="save">حفظ الرتبة</button>${isStaff&&!p.m?'<button class="danger" data-a="drop">شيل صلاحياته</button>':''}<button data-a="close">إلغاء</button></div>`,async a=>{
+    if(a==='drop'){if(!confirm(`بتنشال صلاحيات ${p.name}، وما بيقدر يدخل الموقع. متأكد؟`))return false;if(await write(()=>db.doc('users/'+p.u.id).delete())){toast(`انشالت صلاحيات ${p.name}`);return true}return false}
+    if(a!=='save')return;
+    if(r===p.role){toast('ما غيّرت الرتبة');return false}
+    if(r==='member'){if(!await write(()=>db.doc('users/'+p.u.id).delete()))return false;const m=S.mem.get(p.m.id);
+      if(pinOn()&&m&&!m.hasPin){toast(`رجع ${p.name} عضو. أعطه رمز تفعيل عشان يقدر يدخل`);pinSetDlg(m);return false}
+      toast(`رجع ${p.name} عضو، ويدخل بجواله ورقمه السري`);return true}
+    if(isStaff){const doc={...p.u,role:r,member:p.m?.id||p.u.member||''};if(await write(()=>db.doc('users/'+p.u.id).set(doc))){toast(`صار ${p.name} ${ROLE[r]}`);return true}return false}
+    const pv=$('d-ph').value,mail=$('d-mail').value.trim();
+    if(phBad(pv)){toast('رقم الجوال غير صحيح');return false}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){toast('اكتب إيميل صحيح');$('d-mail').focus();return false}
+    const doc={name:p.name,role:r,phone:ph(pv),email:mail.toLowerCase(),member:p.m.id,created:Date.now()};
+    if(!await write(()=>db.doc('users/'+uid('u')).set(doc)))return false;
+    credShow(p.name,r,ph(pv),mail.toLowerCase());return false;
+  });
+  const draw=()=>{$('d-rp').querySelectorAll('[data-rk]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.rk===r)));
+    $('d-new').hidden=!(r!=='member'&&!isStaff);const nt=$('d-rnote');nt.hidden=r===p.role;
+    nt.textContent=r==='member'?`بتنشال منه صلاحيات ${ROLE[p.role]}، ويرجع يدخل بجواله ورقمه السري ويشوف حسابه بس.`
+      :!isStaff?`بيصير ${ROLE[r]}، ويدخل بجواله أو إيميله وكلمة السر. ويبقى عضو في الصندوق يدفع اشتراكه عادي.`
+      :`بيصير ${ROLE[r]}${r==='dev'?'، ويقدر يغيّر الإعدادات والرتب مثلك':'، وما يشوف الإعدادات والرتب'}.`};
+  draw();$('d-rp').onclick=e=>{const b=e.target.closest('[data-rk]');if(b&&!b.disabled){r=b.dataset.rk;draw()}};
+}
 function userDlg(u){
   const me=u&&u.id===S.me?.id;let role=u?.role||'manager';
   const roles=()=>{$('d-roles').innerHTML=[['manager','مدير الصندوق'],['dev','مبرمج تقني']].map(([k,l])=>`<button type="button" data-r="${k}" aria-pressed="${role===k}"${me?' disabled':''}>${l}</button>`).join('')};
@@ -1501,18 +1567,17 @@ function userDlg(u){
   <label id="d-roles-l">الدور</label><div class="chips" id="d-roles" role="group" aria-labelledby="d-roles-l"></div>
   ${phField(u?.phone,'للدخول')}
   <label for="d-mail">الإيميل <span class="opt req">مطلوب</span></label><input id="d-mail" type="email" class="ltr" dir="ltr" autocapitalize="off" value="${esc(u?.email||'')}" placeholder="name@gmail.com">
-  <label for="d-pw">${u?'كلمة سر جديدة <span class="opt">اتركها فاضية إذا ما تبي تغيّرها</span>':'كلمة السر المبدئية'}</label><input id="d-pw" class="ltr" dir="ltr" autocomplete="new-password">
-  <p class="mute" style="font-size:13px;margin:4px 0 0">6 أحرف أو أكثر. أعطها له، ويقدر يغيّرها بنفسه بعد ما يدخل، أو يستعيدها على إيميله.</p>
+  ${u?`<label for="d-pw">كلمة سر جديدة <span class="opt">اتركها فاضية إذا ما تبي تغيّرها</span></label><input id="d-pw" class="ltr" dir="ltr" autocomplete="new-password"><p class="mute" style="font-size:13px;margin:4px 0 0">6 أحرف أو أكثر. الأفضل تتركها ويغيّرها هو بنفسه أو يستعيدها على إيميله.</p>`:'<p class="plan" style="margin-top:12px">ما تحتاج تعطيه كلمة سر. أول ما يدخل الموقع، يوصله رمز على إيميله ويختار كلمة السر بنفسه.</p>'}
   <div class="acts"><button class="pri" data-a="save">${u?'حفظ':'إضافة'}</button>${u&&!me?'<button class="danger" data-a="del">حذف المستخدم</button>':''}<button data-a="close">إلغاء</button></div>`,async a=>{
     if(a==='del'){if(!confirm(`متأكد تبي تحذف ${u.name}؟ ما بيقدر يدخل الموقع بعدها.`))return false;
       if(await write(()=>db.doc('users/'+u.id).delete())){toast(`حُذف ${u.name}`);return true}return false}
     if(a!=='save')return;
-    const name=$('d-name').value.trim(),pv=$('d-ph').value,mail=$('d-mail').value.trim(),pw=$('d-pw').value;
+    const name=$('d-name').value.trim(),pv=$('d-ph').value,mail=$('d-mail').value.trim(),pw=u?$('d-pw').value:'';
     if(!name){toast('اكتب الاسم');return false}if(phBad(pv)){toast('رقم الجوال غير صحيح');return false}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){toast('اكتب إيميل صحيح');return false}
-    if((!u||pw)&&pw.length<6){toast('كلمة السر لازم تكون 6 أحرف أو أكثر');return false}
+    if(pw&&pw.length<6){toast('كلمة السر لازم تكون 6 أحرف أو أكثر');return false}
     const doc={...(u||{}),name,role,phone:ph(pv),email:mail.toLowerCase(),created:u?.created||Date.now()};if(pw)doc.password=pw;
-    if(await write(()=>db.doc('users/'+(u?.id||uid('u'))).set(doc))){toast(u?'حُفظت التعديلات':`أُضيف ${name}. أعطه كلمة السر، ويدخل بجواله أو إيميله.`);return true}return false;
+    if(await write(()=>db.doc('users/'+(u?.id||uid('u'))).set(doc))){toast(u?'حُفظت التعديلات':`أُضيف ${name}. يدخل بجواله أو إيميله، ويختار كلمة السر بنفسه أول مرة.`);return true}return false;
   });
   roles();$('d-roles').onclick=e=>{const b=e.target.closest('[data-r]');if(b&&!me){role=b.dataset.r;roles()}};
 }
@@ -1570,30 +1635,37 @@ async function write(fn){
 /* ---------- sign in / out ---------- */
 const OLD='الموقع تحدّث، وباقي تحديث كود Apps Script. إذا أنت المبرمج، الصق الكود الجديد وانشره بإصدار جديد.';
 const setToken=t=>{TOKEN=t||'';ls.set('fund-token',TOKEN)};
-let needPw=false,needPin=false;
-function resetLogin(){needPw=needPin=false;$('l-pw-box').hidden=true;$('l-pw').value='';$('l-pin-box').hidden=true;$('l-pin').value=''}
+let needPw=false,needPin=false,needNew=false;
+function resetLogin(){needPw=needPin=needNew=false;$('l-pw-box').hidden=true;$('l-pw').value='';$('l-pin-box').hidden=true;$('l-pin').value='';$('l-new-box').hidden=true;$('l-new1').value='';$('l-new2').value=''}
+for(const id of['l-new1','l-new2'])$(id).addEventListener('input',()=>{const el=$(id),v=el.value.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/\D/g,'').slice(0,4);if(v!==el.value)el.value=v;$('l-msg').textContent='';if(id==='l-new1'&&v.length===4)$('l-new2').focus();if(id==='l-new2'&&v.length===4&&$('l-new1').value.length===4)$('f-login').requestSubmit()});
 $('l-id').addEventListener('input',()=>{if(needPw||needPin)resetLogin();$('l-msg').textContent=''});
-$('l-pin').addEventListener('input',()=>{const v=$('l-pin').value.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/\D/g,'').slice(0,4);if(v!==$('l-pin').value)$('l-pin').value=v;$('l-msg').textContent='';if(v.length===4)$('f-login').requestSubmit()});
+$('l-pin').addEventListener('input',()=>{const v=$('l-pin').value.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/\D/g,'').slice(0,4);if(v!==$('l-pin').value)$('l-pin').value=v;$('l-msg').textContent='';if(v.length===4&&!needNew)$('f-login').requestSubmit()});
 $('f-login').addEventListener('submit',async e=>{
   e.preventDefault();const id=$('l-id').value.trim(),pw=$('l-pw').value,pin=$('l-pin').value,msg=$('l-msg'),go=$('l-go');
   if(go.disabled)return;
   if(!id){msg.textContent='اكتب رقم جوالك أو إيميلك';$('l-id').focus();return}
   if(needPw&&!pw){msg.textContent='اكتب كلمة السر';$('l-pw').focus();return}
   if(needPin&&pin.length!==4){msg.textContent='اكتب رقمك السري (4 أرقام)';$('l-pin').focus();return}
+  const n1=$('l-new1').value,n2=$('l-new2').value;
+  if(needNew){if(n1.length!==4){msg.textContent='اختر رقم سري من 4 أرقام';$('l-new1').focus();return}if(n1!==n2){msg.textContent='الرقمين مو متطابقين، اكتبه مرة ثانية';$('l-new2').value='';$('l-new2').focus();return}}
   msg.textContent='';go.disabled=true;go.textContent='لحظة…';
-  try{const j=await api({op:'login',login:id,...(needPw?{password:pw}:{}),...(needPin?{pin}:{})});setToken(j.token);resetLogin();S.hi=`أهلًا ${j.name}`;applyMode();await load()}
+  try{const j=await api({op:'login',login:id,...(needPw?{password:pw}:{}),...(needPin?{pin}:{}),...(needNew?{newPin:n1}:{})});setToken(j.token);resetLogin();S.hi=`أهلًا ${j.name}`;applyMode();await load()}
   catch(e){
     if(e.code==='need_password'){needPw=true;$('l-pw-box').hidden=false;$('l-hi').textContent=`أهلًا ${e.data?.name||''}، اكتب كلمة السر.`;$('l-pw').focus()}
     else if(e.code==='need_pin'){needPin=true;$('l-pin-box').hidden=false;$('l-pin').focus()}
+    else if(e.code==='choose_pin'){needNew=true;$('l-pin-box').hidden=true;$('l-new-box').hidden=false;$('l-new1').focus()}
+    else if(e.code==='same_pin'){$('l-new1').value='';$('l-new2').value='';$('l-new1').focus();msg.textContent='اختر رقم غير رمز التفعيل اللي عطاك المدير'}
+    else if(e.code==='bad_pin_format'){msg.textContent='الرقم السري لازم يكون 4 أرقام'}
+    else if(e.code==='first_login'){forgotDlg(id,{first:true,name:e.data?.name||''})}
     else if(e.code==='bad_pin'){$('l-pin').value='';$('l-pin').focus();msg.textContent=`الرقم السري أو رقم الجوال غير صحيح.${e.data?.left>0?` باقي لك ${e.data.left===1?'محاولة وحدة':e.data.left===2?'محاولتين':Y(e.data.left)+' محاولات'}.`:''}`}
-    else if(e.code==='locked'){$('l-pin').value='';msg.textContent=`حاولت كثير، فوقفنا الدخول على هذا الرقم ${Y(e.data?.minutes||15)} دقيقة. جرّب بعدين، أو كلّم مدير الصندوق يعطيك رقم سري جديد.`}
-    else if(e.code==='no_pin'){msg.textContent='ما عندك رقم سري للحين. كلّم مدير الصندوق يعطيك رقمك السري.'}
+    else if(e.code==='locked'){$('l-pin').value='';msg.textContent=`حاولت كثير، فوقفنا الدخول على هذا الرقم ${Y(e.data?.minutes||15)} دقيقة. جرّب بعدين، أو كلّم مدير الصندوق يعطيك رمز تفعيل جديد.`}
+    else if(e.code==='no_pin'){msg.textContent='ما عندك رقم سري للحين. كلّم مدير الصندوق يعطيك رمز تفعيل، وتختار رقمك بنفسك.'}
     else msg.textContent=e.code==='bad_password'?(S.oldApi?OLD:'كلمة السر غير صحيحة'):e.code==='not_found'?(id.includes('@')?'ما لقينا حساب بهذا الإيميل.':'ما لقينا هذا الرقم. تأكد منه، أو كلّم مدير الصندوق يسجّله لك.'):e.code==='unavailable'?'تعذّر الاتصال، تأكد من الإنترنت وحاول مرة ثانية':'صار خطأ، حاول مرة ثانية';
   }finally{go.disabled=false;go.textContent='دخول'}
 });
 $('l-forgot').addEventListener('click',()=>forgotDlg($('l-id').value.trim()));
-function forgotDlg(login){
-  openDlg(`<h3>استعادة كلمة السر</h3><p class="mute" style="margin:0">بنرسل رمز من 6 أرقام إلى الإيميل المسجّل لحسابك.</p>
+function forgotDlg(login,o={}){
+  openDlg(`<h3>${o.first?'اختيار كلمة السر':'استعادة كلمة السر'}</h3><p class="mute" style="margin:0">${o.first?`أهلًا ${esc(o.name)}، هذا أول دخول لك. بنرسل رمز من 6 أرقام إلى إيميلك، وبعدها تختار كلمة السر بنفسك.`:'بنرسل رمز من 6 أرقام إلى الإيميل المسجّل لحسابك.'}</p>
   <label for="d-login">الجوال أو الإيميل</label><input id="d-login" class="ltr" dir="ltr" autocapitalize="off" value="${esc(login)}">
   <div id="d-step2" hidden><p class="plan" id="d-sent"></p>
     <label for="d-code">الرمز</label><input id="d-code" class="ltr" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
@@ -1607,7 +1679,7 @@ function forgotDlg(login){
       return false}
     if(a==='save'){const code=$('d-code').value.trim(),n=$('d-new').value;
       if(!code){toast('اكتب الرمز اللي وصلك');return false}if(n.length<6){toast('كلمة السر لازم تكون 6 أحرف أو أكثر');return false}if(n!==$('d-new2').value){toast('كلمتا السر مو متطابقتين');return false}
-      try{const j=await api({op:'reset',login,code,password:n});setToken(j.token);closeDlg();resetLogin();S.hi='تغيّرت كلمة السر، وأنت الحين داخل';applyMode();load();return true}
+      try{const j=await api({op:'reset',login,code,password:n});setToken(j.token);closeDlg();resetLogin();S.hi=o.first?`أهلًا ${j.name}، اخترت كلمة السر وأنت الحين داخل`:'تغيّرت كلمة السر، وأنت الحين داخل';applyMode();load();return true}
       catch(e){if(e.code==='code_expired'){$('d-send').hidden=false;$('d-save').hidden=true}
         toast(e.code==='bad_code'?'الرمز غير صحيح':e.code==='code_expired'?'انتهت صلاحية الرمز، اطلب رمز جديد':e.code==='weak_password'?ERR.weak_password:'تعذّر الحفظ، حاول مرة ثانية');return false}}
   });
@@ -1653,7 +1725,7 @@ function applyMode(){
 }
 
 /* ---------- tabs ---------- */
-const ALLOW={dev:['grid','mem','inc','exp','cus','led','rep','set'],manager:['grid','mem','inc','exp','cus','led','rep'],member:['grid','exp','sum','rep']};
+const ALLOW={dev:['grid','mem','inc','exp','cus','led','rep','rol','set'],manager:['grid','mem','inc','exp','cus','led','rep'],member:['grid','exp','sum','rep']};
 const tabs=document.querySelectorAll('.tabs button');
 function show(t){
   const ok=ALLOW[S.role]||ALLOW.member;if(!ok.includes(t))t='grid';
@@ -1663,7 +1735,7 @@ function show(t){
 }
 tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.t)));
 document.querySelectorAll('[data-y]').forEach(b=>b.addEventListener('click',()=>{S.year+=+b.dataset.y;render()}));
-function render(){document.querySelectorAll('.yl').forEach(e=>e.textContent=Y(S.year));renderTop();renderGrid();renderMine();renderMem();renderList('in');renderList('out');renderLed();renderCus();renderSum();renderRep();renderUsers();renderChips();renderThemes()}
+function render(){document.querySelectorAll('.yl').forEach(e=>e.textContent=Y(S.year));renderTop();renderGrid();renderMine();renderMem();renderList('in');renderList('out');renderLed();renderCus();renderSum();renderRep();renderRoles();renderChips();renderThemes()}
 let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 
 /* ---------- data ---------- */

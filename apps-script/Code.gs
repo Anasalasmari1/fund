@@ -12,14 +12,14 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 10;
+const VERSION = 11;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
   members: {
     sheet: 'الأعضاء',
-    cols: ['id', 'name', 'amount', 'start', 'end', 'note', 'created', 'phone', 'pin', 'pinSalt'],
-    head: ['المعرّف', 'الاسم', 'المبلغ الشهري', 'بداية الاشتراك', 'نهاية الاشتراك', 'ملاحظة', 'الترتيب', 'الجوال', 'الرقم السري (مشفّر)', 'ملح الرقم السري']
+    cols: ['id', 'name', 'amount', 'start', 'end', 'note', 'created', 'phone', 'pin', 'pinSalt', 'pinTemp'],
+    head: ['المعرّف', 'الاسم', 'المبلغ الشهري', 'بداية الاشتراك', 'نهاية الاشتراك', 'ملاحظة', 'الترتيب', 'الجوال', 'الرقم السري (مشفّر)', 'ملح الرقم السري', 'رمز تفعيل ما استُخدم']
   },
   payments: {
     sheet: 'الدفعات',
@@ -48,8 +48,8 @@ const TABLES = {
   },
   users: {
     sheet: 'المستخدمون',
-    cols: ['id', 'role', 'name', 'phone', 'email', 'hash', 'salt', 'created'],
-    head: ['المعرّف', 'الدور', 'الاسم', 'الجوال', 'الإيميل', 'كلمة السر (مشفّرة)', 'الملح', 'وقت الإضافة']
+    cols: ['id', 'role', 'name', 'phone', 'email', 'hash', 'salt', 'created', 'member'],
+    head: ['المعرّف', 'الدور', 'الاسم', 'الجوال', 'الإيميل', 'كلمة السر (مشفّرة)', 'الملح', 'وقت الإضافة', 'معرّف العضو']
   }
 };
 const SETTINGS = {
@@ -74,7 +74,7 @@ const LOG = {
   head: ['الوقت', 'الاسم', 'الجوال / الإيميل', 'الدور', 'الصفحة', 'العملية', 'السجل', 'قبل', 'بعد'],
   widths: [150, 120, 160, 110, 170, 80, 260, 300, 300]
 };
-const PAGE = { members: 'الأعضاء', payments: 'جدول الدفعات', custody: 'العهد', cusItems: 'العهد ← مصروفات العهدة', cusAdds: 'العهد ← إضافة مبلغ', users: 'الإعدادات ← المستخدمون' };
+const PAGE = { members: 'الأعضاء', payments: 'جدول الدفعات', custody: 'العهد', cusItems: 'العهد ← مصروفات العهدة', cusAdds: 'العهد ← إضافة مبلغ', users: 'الرتب' };
 const FIELD = {
   members: { name: 'الاسم', phone: 'الجوال', amount: 'المبلغ الشهري', start: 'بداية الاشتراك', end: 'نهاية الاشتراك', note: 'ملاحظة' },
   payments: { member: 'العضو', month: 'الشهر', amount: 'المبلغ المدفوع', due: 'المطلوب', note: 'ملاحظة' },
@@ -82,7 +82,7 @@ const FIELD = {
   custody: { name: 'الاسم', phone: 'الجوال', member: 'العضو', amount: 'المبلغ', purpose: 'الغرض', date: 'تاريخ الاستلام', status: 'الحالة', spent: 'المصروف', returned: 'المُعاد', closed: 'تاريخ التسوية', handed: 'تاريخ التسليم', handNote: 'ملاحظة التسليم' },
   cusItems: { amount: 'المبلغ', desc: 'البيان', date: 'التاريخ', status: 'الحالة', group: 'المجموعة', reason: 'السبب', note: 'ملاحظة', file: 'الفاتورة' },
   cusAdds: { amount: 'المبلغ', note: 'ملاحظة', status: 'الحالة' },
-  users: { name: 'الاسم', role: 'الدور', phone: 'الجوال', email: 'الإيميل' }
+  users: { name: 'الاسم', role: 'الرتبة', phone: 'الجوال', email: 'الإيميل', member: 'العضو المرتبط' }
 };
 const THEME_NAMES = { emerald: 'الرياض الليلي', navy: 'كحلي ووردي', teal: 'فيروزي وذهبي', green: 'أخضر سعودي', royal: 'أزرق ملكي', violet: 'بنفسجي وذهبي', wine: 'عنابي وبيج', black: 'أسود وذهبي', sunset: 'برتقالي غروب', slate: 'رمادي وأخضر', ocean: 'تركوازي وبرتقالي' };
 var RT_ = {}, LOGQ_ = [], ACTOR_ = null;
@@ -162,6 +162,7 @@ function login_(req) {
   ensureDev_();
   const u = findStaff_(id);
   if (u) {
+    if (!u.hash) return { ok: false, code: 'first_login', name: u.name, to: u.email ? mask_(u.email) : '' };
     if (!req.password) return { ok: false, code: 'need_password', name: u.name };
     if (!checkPw_(u, req.password)) { Utilities.sleep(900); return { ok: false, code: 'bad_password' }; }
     return session_(u.role, u, STAFF_DAYS);
@@ -177,6 +178,16 @@ function login_(req) {
     C.put(k, String(tries + 1), PIN_LOCK_MIN * 60);
     Utilities.sleep(900);
     return { ok: false, code: tries + 1 >= PIN_TRIES ? 'locked' : 'bad_pin', left: PIN_TRIES - tries - 1, minutes: PIN_LOCK_MIN };
+  }
+  if (m.pinTemp) {
+    if (!req.newPin) return { ok: false, code: 'choose_pin' };
+    if (!pinOk_(req.newPin)) return { ok: false, code: 'bad_pin_format' };
+    if (String(req.newPin) === String(req.pin)) return { ok: false, code: 'same_pin' };
+    ACTOR_ = actor_({ role: 'member', name: m.name, rec: m });
+    logged_(function () {
+      setPin_(m, req.newPin); m.pinTemp = ''; upsert_('members', m);
+      logAdd_('تسجيل الدخول', 'تعديل', m.name, 'الرقم السري: رمز تفعيل من المدير', 'الرقم السري: اختاره العضو بنفسه');
+    });
   }
   C.remove(k);
   return session_('member', m, MEMBER_DAYS);
@@ -197,9 +208,10 @@ function savePins_(list) {
     if (!pinOk_(x.pin)) fail_('bad_pin_format');
     const had = !!m.pin;
     setPin_(m, x.pin);
+    m.pinTemp = '1';
     upsert_('members', m);
     if (m.phone) CacheService.getScriptCache().remove('pf:' + m.phone);
-    logAdd_('الأعضاء', had ? 'تعديل' : 'إضافة', m.name, had ? 'الرقم السري: كان محدد' : 'الرقم السري: ما كان محدد', 'الرقم السري: تم تعيين رقم جديد');
+    logAdd_('الأعضاء', had ? 'تعديل' : 'إضافة', m.name, had ? 'الرقم السري: كان محدد' : 'الرقم السري: ما كان محدد', 'رمز تفعيل جديد: يختار العضو رقمه السري أول ما يدخل');
   });
 }
 
@@ -211,6 +223,7 @@ function memberPin_(who, req) {
   ACTOR_ = actor_(who);
   return logged_(function () {
     setPin_(m, req.pin);
+    m.pinTemp = '';
     upsert_('members', m);
     logAdd_('حسابي', 'تعديل', m.name, 'الرقم السري: القديم', 'الرقم السري: غيّره العضو بنفسه');
     return session_('member', m, MEMBER_DAYS);
@@ -228,16 +241,16 @@ function forgot_(req) {
   }
   const code = String(Math.floor(100000 + Math.random() * 900000));
   C.put(k, JSON.stringify({ c: code, n: 0, t: Date.now() }), CODE_MINUTES * 60);
-  const fund = readSettings_().name || 'صندوق العائلة';
+  const fund = readSettings_().name || 'صندوق العائلة', what = u.hash ? 'استعادة كلمة السر' : 'اختيار كلمة السر';
   MailApp.sendEmail({
     to: u.email,
-    subject: 'رمز استعادة كلمة السر — ' + fund,
+    subject: 'رمز ' + what + ' — ' + fund,
     name: fund,
-    body: 'رمز استعادة كلمة السر: ' + code + '\nالرمز صالح لمدة ' + CODE_MINUTES + ' دقيقة.',
+    body: 'رمز ' + what + ': ' + code + '\nالرمز صالح لمدة ' + CODE_MINUTES + ' دقيقة.',
     htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.7">' +
-      'أهلًا ' + html_(u.name) + '،<br><br>رمز استعادة كلمة السر في موقع ' + html_(fund) + ':<br>' +
+      'أهلًا ' + html_(u.name) + '،<br><br>رمز ' + what + ' في موقع ' + html_(fund) + ':<br>' +
       '<b style="font-size:30px;letter-spacing:6px">' + code + '</b><br><br>' +
-      'الرمز صالح لمدة ' + CODE_MINUTES + ' دقيقة. إذا ما طلبت استعادة كلمة السر، تجاهل هذي الرسالة.</div>'
+      'الرمز صالح لمدة ' + CODE_MINUTES + ' دقيقة. إذا ما طلبت ' + what + '، تجاهل هذي الرسالة.</div>'
   });
   return { ok: true, to: mask_(u.email) };
 }
@@ -255,7 +268,8 @@ function reset_(req) {
   }
   if (String(req.password || '').length < 6) return { ok: false, code: 'weak_password' };
   ACTOR_ = actor_({ role: u.role, name: u.name, rec: u });
-  logged_(function () { setPw_(u, String(req.password)); upsert_('users', u); logAdd_('تسجيل الدخول', 'تعديل', u.name, 'كلمة السر: القديمة', 'كلمة السر: استعادها برمز الإيميل'); });
+  const first = !u.hash;
+  logged_(function () { setPw_(u, String(req.password)); upsert_('users', u); logAdd_('تسجيل الدخول', 'تعديل', u.name, first ? 'كلمة السر: ما كانت محددة' : 'كلمة السر: القديمة', first ? 'كلمة السر: اختارها بنفسه أول دخول (برمز الإيميل)' : 'كلمة السر: استعادها برمز الإيميل'); });
   C.remove(k);
   return session_(u.role, u, STAFF_DAYS);
 }
@@ -372,7 +386,7 @@ function withLock_(fn) {
 
 /* ---------- البيانات حسب الدور ---------- */
 
-function pubMem_(m) { const o = Object.assign({}, m); o.hasPin = !!m.pin; delete o.pin; delete o.pinSalt; return o; }
+function pubMem_(m) { const o = Object.assign({}, m); o.hasPin = !!m.pin; o.pinTemp = !!m.pinTemp; delete o.pin; delete o.pinSalt; return o; }
 
 function data_(who) {
   const set = readSettings_(), mem = readTable_('members'), pay = readTable_('payments'), mov = readTable_('moves');
@@ -396,7 +410,7 @@ function data_(who) {
   const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem.map(pubMem_), pay: pay, mov: mov, cus: cus, items: items, adds: adds };
   if (who.role === 'dev') {
     o.users = readTable_('users').map(function (u) {
-      return { id: u.id, role: u.role, name: u.name, phone: u.phone, email: u.email, created: u.created };
+      return { id: u.id, role: u.role, name: u.name, phone: u.phone, email: u.email, created: u.created, member: u.member || '' };
     });
   }
   return o;
@@ -620,6 +634,7 @@ function applyOp_(op, who) {
       if (doc.phone && readTable_('members').some(function (m) { return m.id !== doc.id && m.phone === doc.phone; })) fail_('dup_phone');
       doc.pin = old ? old.pin : '';
       doc.pinSalt = old ? old.pinSalt : '';
+      doc.pinTemp = old ? old.pinTemp : '';
     }
     upsert_(op.table, doc);
     logChange_(op.table, old, doc);
@@ -644,6 +659,9 @@ function saveUser_(doc, who) {
   u.name = String(doc.name || '').trim().slice(0, 80);
   u.phone = phone_(doc.phone);
   u.email = String(doc.email || '').trim().toLowerCase();
+  u.member = String(doc.member || '');
+  if (u.member && !readTable_('members').some(function (m) { return m.id === u.member; })) fail_('bad_request');
+  if (u.member && users.some(function (x) { return x.id !== u.id && x.member === u.member; })) fail_('dup_user');
   if (!u.name) fail_('bad_request');
   if (!isEmail_(u.email)) fail_('need_email');
   if (old && old.id === who.id && u.role !== 'dev') fail_('last_dev');
@@ -651,7 +669,7 @@ function saveUser_(doc, who) {
   if (doc.password) {
     if (String(doc.password).length < 6) fail_('weak_password');
     setPw_(u, String(doc.password));
-  } else if (!old) fail_('weak_password');
+  }
   upsert_('users', u);
   logChange_('users', before, u);
   if (old && doc.password) logAdd_(PAGE.users, 'تعديل', u.name, 'كلمة السر: القديمة', 'كلمة السر: غيّرها المبرمج');

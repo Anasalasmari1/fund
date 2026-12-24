@@ -101,6 +101,7 @@ body.cusmode #figs,body.cusmode #nav,body.cusmode #abar,body.cusmode #login,body
 .pbar{background:var(--soft);border-bottom:1px solid var(--acc)}
 .cusp{max-width:640px;margin:24px auto 56px}
 .cfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0 4px}
+.ask{border:1.5px solid var(--acc);background:var(--soft);border-radius:14px;padding:14px 16px;margin-top:16px}.ask .acts{margin-top:12px}.ask.done{border-style:dashed}.cfig small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 .cfig div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field)}.cfig span{display:block;font-size:13px;color:var(--mute)}.cfig b{font-size:18px}.cfig .w{background:var(--soft);border-color:var(--acc)}
 .citems{display:grid;gap:8px;margin-top:8px}
 .ci{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -122,7 +123,9 @@ a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   <div class="card cusp" id="cp-main" hidden>
     <h2 id="cp-title">عهدة</h2>
     <p class="mute" id="cp-sub" style="margin:6px 0 0"></p>
+    <div id="cp-ask"></div>
     <div class="cfig" id="cp-fig"></div>
+    <div id="cp-adds"></div>
     <p class="plan" id="cp-closed" hidden></p>
     <div id="cp-form-box">
       <h3 style="margin-top:20px">تسجيل مصروف</h3>
@@ -524,7 +527,7 @@ const ph=s=>{let d=String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).rep
 const phBad=s=>{if(!String(s||'').trim())return false;const p=ph(s);return!p||(p.startsWith('05')&&p.length!==10)};
 const ROLE={dev:'المبرمج التقني',manager:'مدير الصندوق',member:'عضو'};
 
-const S={set:{},mem:new Map(),pay:new Map(),mov:new Map(),users:new Map(),agg:null,role:null,me:null,ok:{},seen:{},year:now.getFullYear(),dirty:false,listAll:{in:false,out:false},cus:new Map(),items:new Map(),cusAll:false,rep:'sum',repAll:false,repMem:''};
+const S={set:{},mem:new Map(),pay:new Map(),mov:new Map(),users:new Map(),agg:null,role:null,me:null,ok:{},seen:{},year:now.getFullYear(),dirty:false,listAll:{in:false,out:false},cus:new Map(),items:new Map(),adds:new Map(),cusAll:false,rep:'sum',repAll:false,repMem:''};
 let db=null;
 const STAFF=()=>S.role==='dev'||S.role==='manager',VO=()=>!STAFF();
 const API=String(window.FUND_API||'').trim();
@@ -674,7 +677,7 @@ function whoCard(m,own){
 function renderMine(){
   const box=$('mine');if(S.role!=='member'){box.innerHTML='';return}
   const m=S.mem.get(S.me?.id)||mems()[0],cs=[...S.cus.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  box.innerHTML=(m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>')+(cs.length?`<div class="who own" style="margin-top:12px"><h4>العهد اللي استلمتها</h4><table><tbody>${cs.map(c=>{const ap=cSum(c.id,'approved'),open=c.status!=='closed';return`<tr><td>${dL(c.date)}${c.purpose?`<div class="mute" style="font-size:13px">${esc(c.purpose)}</div>`:''}</td><td>${R(c.amount)}<div class="mute" style="font-size:13px">معتمد ${N(ap)}</div></td><td>${c.status==='handed'?'<span class="hot">سلّمتها، تنتظر التسوية</span>':open?`<span class="hot">مفتوحة</span>${c.key?`<div><a href="#c=${esc(c.id)}.${esc(c.key)}" style="font-size:13px;color:var(--accT)">سجّل مصروفاتك</a></div>`:''}`:'مسوّاة'}</td></tr>`}).join('')}</tbody></table></div>`:'');
+  box.innerHTML=(m?whoCard(m,true):'<p class="mute">ما لقينا بيانات اشتراكك.</p>')+(cs.length?`<div class="who own" style="margin-top:12px"><h4>العهد اللي استلمتها</h4><table><tbody>${cs.map(c=>{const ap=cSum(c.id,'approved'),open=c.status!=='closed';return`<tr><td>${dL(c.date)}${c.purpose?`<div class="mute" style="font-size:13px">${esc(c.purpose)}</div>`:''}</td><td>${R(cTot(c))}<div class="mute" style="font-size:13px">معتمد ${N(ap)}</div></td><td>${c.status==='handed'?'<span class="hot">سلّمتها، تنتظر التسوية</span>':open?`<span class="hot">مفتوحة</span>${c.key?`<div><a href="#c=${esc(c.id)}.${esc(c.key)}" style="font-size:13px;color:var(--accT)">سجّل مصروفاتك</a></div>`:''}`:'مسوّاة'}</td></tr>`}).join('')}</tbody></table></div>`:'');
 }
 $('mine').addEventListener('click',e=>{const l=e.target.closest('[data-late]');const m=l&&S.mem.get(l.dataset.late);if(m)lateDlg(m)});
 
@@ -887,7 +890,12 @@ function movDlg(v){
 const strip=o=>{const r={...o};delete r.id;return r};
 const cItems=id=>[...S.items.values()].filter(i=>i.custody===id).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0));
 const cSum=(id,st)=>r2(cItems(id).filter(i=>i.status===st).reduce((t,i)=>t+(+i.amount||0),0));
-const cOut=c=>c.status==='closed'?0:+c.amount||0;
+const cAdds=id=>[...S.adds.values()].filter(a=>a.custody===id).sort((a,b)=>(a.created||0)-(b.created||0));
+const cAddSum=(id,st)=>r2(cAdds(id).filter(a=>a.status===st).reduce((t,a)=>t+(+a.amount||0),0));
+const cTot=c=>r2((+c.amount||0)+cAddSum(c.id,'received'));
+const dms=t=>{if(!t)return'';const d=new Date(+t);return dL(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`)};
+const refList=()=>[...S.adds.values()].filter(a=>a.status==='refused'&&S.cus.get(a.custody)&&S.cus.get(a.custody).status!=='closed');
+const cOut=c=>c.status==='closed'?0:cTot(c);
 const openCus=()=>{let t=0;for(const c of S.cus.values())t+=cOut(c);return r2(t)};
 const pendList=()=>[...S.items.values()].filter(i=>i.status==='pending'&&S.cus.get(i.custody)&&S.cus.get(i.custody).status!=='closed');
 const handList=()=>[...S.cus.values()].filter(c=>c.status==='handed');
@@ -904,7 +912,7 @@ function cusMsg(c){
   const link=cusLink(c);
   return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
     `نفيدكم باستلامكم عهدة مالية من ${S.set.name||'الصندوق'}، وتفاصيلها:`,
-    `▪️ المبلغ: ${R(c.amount)}`,...(c.purpose?[`▪️ الغرض: ${c.purpose}`]:[]),`▪️ تاريخ الاستلام: ${dL(c.date||TODAY)}`,'',
+    `▪️ المبلغ: ${R(cTot(c))}`,...(c.purpose?[`▪️ الغرض: ${c.purpose}`]:[]),`▪️ تاريخ الاستلام: ${dL(c.date||TODAY)}`,'',
     ...(link?['نرجو تسجيل مصروفات العهدة أول بأول من هذا الرابط:',link,'']:[]),
     'ونرجو الاحتفاظ بالفواتير، وإعادة المبلغ المتبقي بعد الانتهاء.','',
     'شاكرين لكم تعاونكم وأمانتكم 🌹',waSig()].join('\n');
@@ -913,26 +921,35 @@ function settleMsg(c){
   const r=+c.returned||0;
   return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
     `تمت تسوية العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,
-    `▪️ مبلغ العهدة: ${R(c.amount)}`,+c.spent>0?`▪️ المصروفات المعتمدة: ${R(c.spent)}`:'▪️ لم يُصرف منها شيء',
+    `▪️ مبلغ العهدة: ${R(cTot(c))}`,+c.spent>0?`▪️ المصروفات المعتمدة: ${R(c.spent)}`:'▪️ لم يُصرف منها شيء',
     r>0?`▪️ المُعاد للصندوق: ${R(r)}`:r<0?`▪️ المستحق لكم من الصندوق: ${R(-r)}`:'▪️ صُرفت العهدة كاملة',
     `▪️ تاريخ التسوية: ${dL(c.closed||TODAY)}`,'',
     'جزاكم الله خيرًا على جهدكم وأمانتكم 🌹',waSig()].join('\n');
 }
+function addMsg(c,x){const link=cusLink(c),after=r2(cTot(c)+(x.status==='received'?0:+x.amount||0));
+  return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
+    `نفيدكم بإضافة مبلغ على عهدتكم${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيله:`,
+    `▪️ المبلغ المضاف: ${R(x.amount)}`,...(x.note?[`▪️ ملاحظة: ${x.note}`]:[]),`▪️ مبلغ العهدة بعد الإضافة: ${R(after)}`,'',
+    ...(link?['نرجو تأكيد استلامكم للمبلغ من هذا الرابط، بالضغط على «نعم، استلمته»:',link,'']:[]),
+    'شاكرين لكم تعاونكم 🌹',waSig()].join('\n');
+}
 const cusOld=()=>(S.apiV||0)<5;
 function renderPend(){
-  const pi=STAFF()?pendList().length:0,ph=STAFF()?handList().length:0,n=pi+ph,b=$('pend');b.hidden=!n;
+  const pi=STAFF()?pendList().length:0,ph=STAFF()?handList().length:0,pr=STAFF()?refList().length:0,n=pi+ph+pr,b=$('pend');b.hidden=!n;
   const tb=document.querySelector('.tabs [data-t=cus]');if(tb)tb.textContent=n?`العهد (${Y(n)})`:'العهد';
-  if(n)$('pend-t').textContent='بانتظار اعتمادك: '+[pi?(pi===1?'مصروف عهدة واحد':`${Y(pi)} مصروفات عهد`):'',ph?(ph===1?'تسليم عهدة واحدة':`تسليم ${Y(ph)} عهد`):''].filter(Boolean).join(' و')+'.';
+  if(n)$('pend-t').textContent=[pi+ph?'بانتظار اعتمادك: '+[pi?(pi===1?'مصروف عهدة واحد':`${Y(pi)} مصروفات عهد`):'',ph?(ph===1?'تسليم عهدة واحدة':`تسليم ${Y(ph)} عهد`):''].filter(Boolean).join(' و')+'.':'',pr?(pr===1?'وفيه إضافة على عهدة قال صاحبها إنه ما استلمها.':`وفيه ${Y(pr)} إضافات على العهد قال أصحابها إنهم ما استلموها.`):''].filter(Boolean).join(' ').replace(/^وفيه/,'فيه');
 }
 function renderApv(){
-  const box=$('cus-apv'),P=pendList(),H=handList();box.hidden=!STAFF()||!(P.length+H.length);if(box.hidden)return;
+  const box=$('cus-apv'),P=pendList(),H=handList(),Rf=refList();box.hidden=!STAFF()||!(P.length+H.length+Rf.length);if(box.hidden)return;
   const ab=$('apv-all');ab.hidden=P.length<2;ab.textContent=`اعتماد الكل (${Y(P.length)})`;
   $('cus-apv-list').innerHTML=H.map(c=>{const ap=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length;
-      return`<div class="ci pending"><div><b>تسليم عهدة ${esc(c.name)}</b><small>سلّمها ${dL(c.handed)}${c.handNote?'، '+esc(c.handNote):''}. المعتمد ${R(ap)}، والباقي معه ${R(r2(c.amount-ap))}${pn?`، وفيها ${Y(pn)} بانتظار الاعتماد`:''}.</small></div><div class="racts"><button class="pri" data-ah="${esc(c.id)}">${pn?'افتح العهدة':'اعتماد التسوية'}</button></div></div>`}).join('')+
-    P.map(i=>{const c=S.cus.get(i.custody);return`<div class="ci pending"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${esc(c.name)}${c.purpose?'، '+esc(c.purpose):''}، ${dL(i.date)}</small>${i.file?`<button class="fbtn" data-af="${esc(i.id)}">📎 الفاتورة</button>`:''}</div><div class="racts"><button class="pri" data-ao="${esc(i.id)}">اعتماد</button><button data-an="${esc(i.id)}">رفض</button></div></div>`}).join('');
+      return`<div class="ci pending"><div><b>تسليم عهدة ${esc(c.name)}</b><small>سلّمها ${dL(c.handed)}${c.handNote?'، '+esc(c.handNote):''}. المعتمد ${R(ap)}، والباقي معه ${R(r2(cTot(c)-ap))}${pn?`، وفيها ${Y(pn)} بانتظار الاعتماد`:''}.</small></div><div class="racts"><button class="pri" data-ah="${esc(c.id)}">${pn?'افتح العهدة':'اعتماد التسوية'}</button></div></div>`}).join('')+
+    P.map(i=>{const c=S.cus.get(i.custody);return`<div class="ci pending"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${esc(c.name)}${c.purpose?'، '+esc(c.purpose):''}، ${dL(i.date)}</small>${i.file?`<button class="fbtn" data-af="${esc(i.id)}">📎 الفاتورة</button>`:''}</div><div class="racts"><button class="pri" data-ao="${esc(i.id)}">اعتماد</button><button data-an="${esc(i.id)}">رفض</button></div></div>`}).join('')+
+    Rf.map(x=>{const c=S.cus.get(x.custody);return`<div class="ci pending"><div><b>${esc(c.name)} قال إنه ما استلم إضافة ${R(x.amount)}</b><small>${x.note?esc(x.note)+'، ':''}أضيفت ${dms(x.created)}</small></div><div class="racts"><button data-ac="${esc(c.id)}">افتح العهدة</button></div></div>`}).join('');
 }
 $('apv-all').addEventListener('click',()=>approveAllDlg(pendList().map(i=>i.id),closeDlg));
-$('cus-apv-list').addEventListener('click',e=>{const b=e.target.closest('[data-ah],[data-ao],[data-an],[data-af]');if(!b)return;
+$('cus-apv-list').addEventListener('click',e=>{const b=e.target.closest('[data-ah],[data-ao],[data-an],[data-af],[data-ac]');if(!b)return;
+  if(b.dataset.ac){cusView(b.dataset.ac);return}
   if(b.dataset.ah){const c=S.cus.get(b.dataset.ah);if(!c)return;cItems(c.id).some(i=>i.status==='pending')?cusView(c.id):settleDlg(c.id,closeDlg);return}
   const id=b.dataset.ao||b.dataset.an||b.dataset.af,i=S.items.get(id);if(!i)return;
   if(b.dataset.af)viewFile({op:'file',id},closeDlg);else if(b.dataset.ao)approveDlg(i.custody,id,closeDlg);else rejectDlg(i.custody,id,closeDlg);
@@ -949,8 +966,8 @@ function renderCus(){
   const t=$('cus-t');
   if(!V.length){t.innerHTML=`<tbody><tr><td class="mute">${!S.seen.mov?'جارٍ التحميل…':all||!L.length?'ما فيه عهد. اضغط «+ عهدة جديدة» لما تعطي أحد مبلغ من الصندوق.':'ما فيه عهد مفتوحة الحين.'}</td></tr></tbody>`;return}
   t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',a=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,r=+c.returned||0;
-    return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?esc(c.purpose):'<span class="mute">—</span>'}</td><td class="n">${R(c.amount)}</td>
-    <td>${c.status==='handed'?`<span class="tag warn">سلّمها، تنتظر التسوية</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، والباقي معه ${N(r2(c.amount-a))}</div>`:closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:`<span class="tag">مفتوحة</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، ومعه ${N(r2(c.amount-a))}</div>`}</td>
+    return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?esc(c.purpose):'<span class="mute">—</span>'}</td><td class="n">${R(cTot(c))}${cAddSum(c.id,'asked')?`<div class="mute" style="font-weight:400;font-size:13px">+ ${N(cAddSum(c.id,'asked'))} ينتظر تأكيده</div>`:''}</td>
+    <td>${c.status==='handed'?`<span class="tag warn">سلّمها، تنتظر التسوية</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، والباقي معه ${N(r2(cTot(c)-a))}</div>`:closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:`<span class="tag">مفتوحة</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، ومعه ${N(r2(cTot(c)-a))}</div>`}</td>
     <td class="racts"><button class="${pn||c.status==='handed'?'pri':''}" data-cv="${esc(c.id)}">${pn||c.status==='handed'?'اعتماد':'فتح'}</button><a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a></td></tr>`}).join('')}</tbody>`;
 }
 $('cus-f').addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(b){S.cusAll=b.dataset.cf==='all';renderCus()}});
@@ -973,14 +990,15 @@ let lastGrp='';
 function cusView(id){
   const c=S.cus.get(id);if(!c){closeDlg();return}
   const L=cItems(id),ap=cSum(id,'approved'),pe=cSum(id,'pending'),closed=c.status==='closed',link=cusLink(c),r=+c.returned||0;
-  const handed=c.status==='handed';
+  const handed=c.status==='handed',A=cAdds(id),aRecv=cAddSum(id,'received'),aAsk=cAddSum(id,'asked'),tot=cTot(c);
   openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${c.purpose?esc(c.purpose)+'، ':''}استلمها ${dL(c.date)}${closed?`، وتسوّت ${dL(c.closed)}`:''}</p>
   ${handed?`<p class="plan warn">سلّم ${esc(c.name)} العهدة في ${dL(c.handed)}${c.handNote?`، وكتب: «${esc(c.handNote)}»`:''}. اعتمد أو ارفض مصروفاتها، وبعدين اضغط «اعتماد التسوية».</p>`:''}
-  <div class="cfig"><div><span>مبلغ العهدة</span><b>${R(c.amount)}</b></div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(r<0?'المستحق له':'رجع للصندوق'):'المتبقي معه'}</span><b>${R(closed?Math.abs(r):r2(c.amount-ap))}</b></div></div>
+  <div class="cfig"><div><span>مبلغ العهدة</span><b>${R(tot)}</b>${aRecv?`<small>${N(c.amount)} + ${N(aRecv)} إضافات</small>`:''}</div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}${aAsk?`<div class="w"><span>إضافة تنتظر تأكيده</span><b>${R(aAsk)}</b></div>`:''}<div><span>${closed?(r<0?'المستحق له':'رجع للصندوق'):'المتبقي معه'}</span><b>${R(closed?Math.abs(r):r2(tot-ap))}</b></div></div>
+  ${A.length?`<h4 class="ch">الإضافات على العهدة</h4><div class="citems">${A.map(x=>`<div class="ci ${x.status==='asked'?'pending':x.status==='refused'?'rejected':''}"><div><b>+ ${R(x.amount)}</b> ${x.note?esc(x.note):''}<small>أضيفت ${dms(x.created)}${x.status==='received'?`، واستلمها ${dms(x.answered)}`:x.status==='refused'?`، وقال إنه ما استلمها (${dms(x.answered)})`:''}</small></div><div class="racts">${x.status==='asked'?`<span class="tag warn">ينتظر تأكيد استلامه</span><a class="wa" href="${esc(waLink(c.phone,addMsg(c,x)))}" target="_blank" rel="noopener">${WAI}واتساب</a><button class="danger" data-a="adel:${esc(x.id)}">إلغاء</button>`:x.status==='refused'?`<span class="tag warn">قال ما استلمها</span><button data-a="aask:${esc(x.id)}">اسأله مرة ثانية</button><button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`:`<span class="tag">استلمها ✓</span>${closed?'':`<button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`}`}</div></div>`).join('')}</div>`:''}
   <h4 class="ch">المصروفات</h4>
   ${L.length?`<div class="citems">${L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='approved'&&i.group?'، '+esc(grpL(i)):''}${i.status==='rejected'&&i.note?'، '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-a="f:${esc(i.id)}">📎 الفاتورة</button>`:''}</div><div class="racts">${i.status==='pending'&&!closed?`<button class="pri" data-a="ok:${esc(i.id)}">اعتماد</button><button data-a="no:${esc(i.id)}">رفض</button>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}<button class="danger" data-a="del:${esc(i.id)}">حذف</button></div></div>`).join('')}</div>`
     :`<p class="mute" style="margin:6px 0 0">ما فيه مصروفات مسجّلة للحين.${link&&!closed?` أرسل الرابط لـ${esc(c.name)} عشان يسجّلها، أو سجّلها أنت من «+ مصروف».`:''}</p>`}
-  <div class="acts">${!closed&&L.filter(i=>i.status==='pending').length>1?`<button class="pri" data-a="okall">اعتماد الكل (${Y(L.filter(i=>i.status==='pending').length)})</button>`:''}${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button><button class="pri" data-a="settle">${handed?'اعتماد التسوية':'تسوية وإغلاق'}</button>${handed?'<button data-a="unhand">رجّعها له مفتوحة</button>':''}`}
+  <div class="acts">${!closed&&L.filter(i=>i.status==='pending').length>1?`<button class="pri" data-a="okall">اعتماد الكل (${Y(L.filter(i=>i.status==='pending').length)})</button>`:''}${closed?'<button data-a="reopen">إعادة فتح العهدة</button>':`<button data-a="add">+ مصروف</button>${c.status==='open'?'<button data-a="topup">+ إضافة مبلغ</button>':''}<button class="pri" data-a="settle">${handed?'اعتماد التسوية':'تسوية وإغلاق'}</button>${handed?'<button data-a="unhand">رجّعها له مفتوحة</button>':''}`}
   <a class="wa" href="${esc(waLink(c.phone,closed?settleMsg(c):cusMsg(c)))}" target="_blank" rel="noopener">${WAI}واتساب</a>
   ${!closed?(link?'<button data-a="copy">نسخ الرابط</button>':'<button data-a="mk">إنشاء رابط</button>'):''}<button data-a="edit">تعديل</button><button class="danger" data-a="drop">حذف العهدة</button><button data-a="close">إغلاق</button></div>
   ${closed?'':'<p class="mute" style="font-size:13px;margin:10px 0 0">المصروفات المعتمدة ما تنخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>'}`,async a=>{
@@ -992,7 +1010,14 @@ function cusView(id){
     if(a.startsWith('ok:')){approveDlg(id,a.slice(3));return false}
     if(a.startsWith('no:')){rejectDlg(id,a.slice(3));return false}
     if(a==='add'){staffItemDlg(id);return false}
-    if(a==='settle'){if(cItems(id).some(i=>i.status==='pending')){toast('فيه مصروفات بانتظار الاعتماد، اعتمدها أو ارفضها أول');return false}settleDlg(id);return false}
+    if(a==='topup'){addDlg(id);return false}
+    if(a.startsWith('adel:')){const x=S.adds.get(a.slice(5));if(!x)return false;
+      if(!confirm(x.status==='received'?`تحذف إضافة ${R(x.amount)}؟ بينقص مبلغ العهدة بقدرها.`:x.status==='asked'?`تلغي إضافة ${R(x.amount)}؟`:`تحذف إضافة ${R(x.amount)}؟`))return false;
+      if(await write(async()=>{await api({op:'write',ops:[{op:'del',table:'cusAdds',id:x.id}]});S.adds.delete(x.id);later()})){toast(x.status==='asked'?'انلغت الإضافة':'انحذفت الإضافة');cusView(id)}return false}
+    if(a.startsWith('aask:')){const x=S.adds.get(a.slice(5));if(!x)return false;const nx={...x,status:'asked',answered:null};
+      if(await write(async()=>{await api({op:'write',ops:[{op:'set',table:'cusAdds',doc:nx}]});S.adds.set(x.id,nx);later()}))waDlg('رجعت تنتظر تأكيده ✅',`أرسل لـ${esc(c.name)} الرسالة مرة ثانية عشان يأكّد استلام ${R(x.amount)}:`,c,addMsg(c,nx));return false}
+    if(a==='settle'){if(cItems(id).some(i=>i.status==='pending')){toast('فيه مصروفات بانتظار الاعتماد، اعتمدها أو ارفضها أول');return false}
+      if(cAdds(id).some(x=>x.status==='asked')){toast(`فيه إضافة ما أكّد ${c.name} استلامها، انتظر تأكيده أو ألغها`);return false}settleDlg(id);return false}
     if(a==='edit'){cusDlg(c);return false}
     if(a==='copy'){try{await navigator.clipboard.writeText(link);toast('نُسخ رابط العهدة')}catch{prompt('انسخ الرابط:',link)}return false}
     if(a==='unhand'){const cu={...c,status:'open',handed:'',handNote:''};if(await write(()=>db.doc('custody/'+id).set(strip(cu)))){toast(`رجعت العهدة مفتوحة، ويقدر ${c.name} يضيف عليها`);cusView(id)}return false}
@@ -1001,6 +1026,23 @@ function cusView(id){
     if(a==='drop'){if(!confirm(`بتنحذف عهدة ${c.name} نهائيًا مع كل مصروفاتها وفواتيرها${closed?'، وترجع مصروفاتها اللي انخصمت للصندوق':''}. متأكد؟`))return false;
       if(await cusDrop(c)){toast(`حُذفت عهدة ${c.name} بالكامل`);closeDlg()}return false}
   });
+}
+function addDlg(cid){
+  const c=S.cus.get(cid);if(!c)return;
+  if((S.apiV||0)<9){openDlg(`<h3>إضافة مبلغ على العهدة</h3><p class="plan warn">عشان تقدر تضيف مبلغ على العهدة، حدّث كود Apps Script للإصدار 9.</p><div class="acts"><button data-a="back">رجوع</button></div>`,a=>{if(a==='back'){cusView(cid);return false}});return}
+  openDlg(`<h3>إضافة مبلغ على عهدة ${esc(c.name)}</h3>
+  <p class="mute" style="margin:6px 0 0">مبلغ العهدة الحين ${R(cTot(c))}. بنرسل لـ${esc(c.name)} طلب يأكّد فيه إنه استلم المبلغ، وما ينضاف على العهدة إلا بعد ما يضغط «نعم، استلمته».</p>
+  <label for="d-amt">المبلغ المضاف <span class="opt req">مطلوب</span></label>${amtChips('d-q',[[50],[100],[200],[500],[1000]],'')}
+  <input id="d-amt" inputmode="decimal" placeholder="أو اكتب مبلغًا آخر" style="margin-top:8px">
+  <label for="d-anote">ملاحظة <span class="opt">اختياري</span></label><input id="d-anote" maxlength="120" placeholder="مثل: زيادة لشراء الثلج والمويه">
+  <div class="acts"><button class="pri" data-a="save">إضافة وإرسال طلب التأكيد</button><button data-a="back">رجوع</button></div>`,async a=>{
+    if(a==='back'){cusView(cid);return false}
+    if(a!=='save')return;
+    const v=num($('d-amt').value);if(!(v>0)){toast('اختر المبلغ أو اكتبه');return false}
+    const x={id:uid('a'),custody:cid,amount:v,note:$('d-anote').value.trim(),status:'asked',created:Date.now(),answered:null,by:S.me?.id||''};
+    if(!await write(async()=>{await api({op:'write',ops:[{op:'set',table:'cusAdds',doc:x}]});S.adds.set(x.id,x);later()}))return false;
+    waDlg('انضاف المبلغ وينتظر تأكيده ✅',`أرسل لـ${esc(c.name)} هذي الرسالة عشان يأكّد إنه استلم ${R(v)}. المبلغ ما ينحسب على العهدة إلا بعد تأكيده.`,c,addMsg(c,x));return false});
+  bindAmt('d-q','d-amt');
 }
 async function approveItem(cid,i,g,reason){
   const it={...i,status:'approved',group:g,reason,decided:Date.now()};
@@ -1013,8 +1055,8 @@ async function cusDrop(c,keep){
   if(keep){const cu={...c,...keep,move:''},its=L.filter(i=>i.move).map(i=>({...i,move:''}));
     ops.push(...its.map(i=>({op:'set',table:'cusItems',doc:i})),{op:'set',table:'custody',doc:cu});
     return write(async()=>{await api({op:'write',ops});for(const m of mids)S.mov.delete(m);for(const i of its)S.items.set(i.id,i);S.cus.set(c.id,cu);later()})}
-  ops.push(...L.map(i=>({op:'del',table:'cusItems',id:i.id})),{op:'del',table:'custody',id:c.id});
-  return write(async()=>{await api({op:'write',ops});for(const m of mids)S.mov.delete(m);for(const i of L)S.items.delete(i.id);S.cus.delete(c.id);later()});
+  const AD=cAdds(c.id);ops.push(...L.map(i=>({op:'del',table:'cusItems',id:i.id})),...AD.map(x=>({op:'del',table:'cusAdds',id:x.id})),{op:'del',table:'custody',id:c.id});
+  return write(async()=>{await api({op:'write',ops});for(const m of mids)S.mov.delete(m);for(const i of L)S.items.delete(i.id);for(const x of AD)S.adds.delete(x.id);S.cus.delete(c.id);later()});
 }
 function approveDlg(cid,iid,after){
   after=after||(()=>cusView(cid));
@@ -1031,7 +1073,7 @@ function approveDlg(cid,iid,after){
 }
 async function delItem(c,i){
   const ops=[];if(i.move)ops.push({op:'del',table:'moves',id:i.move});ops.push({op:'del',table:'cusItems',id:i.id});
-  let cu=null;if(c.status==='closed'&&i.status==='approved'){const sp=r2(cSum(c.id,'approved')-(+i.amount||0));cu={...c,spent:sp,returned:r2(c.amount-sp)};ops.push({op:'set',table:'custody',doc:cu})}
+  let cu=null;if(c.status==='closed'&&i.status==='approved'){const sp=r2(cSum(c.id,'approved')-(+i.amount||0));cu={...c,spent:sp,returned:r2(cTot(c)-sp)};ops.push({op:'set',table:'custody',doc:cu})}
   return write(async()=>{await api({op:'write',ops});if(i.move)S.mov.delete(i.move);S.items.delete(i.id);if(cu)S.cus.set(c.id,cu);later()});
 }
 /** expenses of custodies that are not closed must not be in the fund yet (older versions deducted them on approval) */
@@ -1081,9 +1123,9 @@ function staffItemDlg(cid){
 }
 function settleDlg(cid,back){
   back=back||(()=>cusView(cid));
-  const c=S.cus.get(cid);if(!c)return;const ap=cSum(cid,'approved'),r=r2(c.amount-ap);
+  const c=S.cus.get(cid);if(!c)return;const ap=cSum(cid,'approved'),r=r2(cTot(c)-ap);
   openDlg(`<h3>تسوية عهدة ${esc(c.name)}</h3>
-  <p class="plan${r<0?' warn':''}">مبلغ العهدة ${R(c.amount)}، والمصروفات المعتمدة ${R(ap)}. ${r>0?`يرجع للصندوق ${R(r)} من ${esc(c.name)}.`:r<0?`صرف أكثر من العهدة، والصندوق يرجّع له ${R(-r)}.`:'صُرفت العهدة كاملة.'}</p>
+  <p class="plan${r<0?' warn':''}">مبلغ العهدة ${R(cTot(c))}، والمصروفات المعتمدة ${R(ap)}. ${r>0?`يرجع للصندوق ${R(r)} من ${esc(c.name)}.`:r<0?`صرف أكثر من العهدة، والصندوق يرجّع له ${R(-r)}.`:'صُرفت العهدة كاملة.'}</p>
   <label for="d-date">تاريخ التسوية</label><input id="d-date" type="date" value="${TODAY}">
   <p class="mute" style="font-size:13px;margin:10px 0 0">${ap?`بعد الإغلاق تنخصم المصروفات المعتمدة (${R(ap)}) من رصيد الصندوق. `:''}وما يقدر ${esc(c.name)} يضيف مصروفات على العهدة، وتقدر تعيد فتحها لو احتجت.</p>
   <div class="acts"><button class="pri" data-a="ok">${c.status==='handed'?'اعتماد التسوية وإغلاق العهدة':'إغلاق العهدة'}</button><button data-a="back">رجوع</button></div>`,async a=>{
@@ -1100,7 +1142,7 @@ function cusDlg(c){
   <label id="d-who-l">لمن العهدة؟ <span class="opt req">مطلوب</span></label><div class="chips" id="d-who" role="group" aria-labelledby="d-who-l"></div>
   <div id="d-oth-box" hidden><label for="d-oname">الاسم</label><input id="d-oname" maxlength="80" value="${esc(c&&(!c.member||!S.mem.has(c.member))?c.name:'')}" placeholder="اسم الشخص"></div>
   ${phField(c?.phone||'','لرسالة الواتساب')}
-  <label for="d-amt">المبلغ</label>${amtChips('d-q',[[1000],[2000],[3000],[5000],[10000]],c?.amount??'')}
+  <label for="d-amt">${c&&cAdds(c.id).length?'المبلغ الأساسي <span class="opt">بدون الإضافات</span>':'المبلغ'}</label>${amtChips('d-q',[[1000],[2000],[3000],[5000],[10000]],c?.amount??'')}
   <input id="d-amt" inputmode="decimal" value="${esc(c?.amount??'')}" placeholder="أو اكتب مبلغًا آخر" style="margin-top:8px">
   <label for="d-pur">الغرض <span class="opt">اختياري</span></label><input id="d-pur" maxlength="120" value="${esc(c?.purpose||'')}" placeholder="مثل: تجهيزات اجتماع الملتقى">
   <label for="d-date">تاريخ الاستلام</label><input id="d-date" type="date" value="${esc(c?.date||TODAY)}">
@@ -1158,10 +1200,15 @@ async function cpLoad(quiet){
   catch(e){if(quiet&&cpData)return;cpErr(e.code==='bad_link'?'الرابط غير صحيح، أو العهدة انحذفت. تأكد من الرابط اللي وصلك.':e.code==='auth'||e.code==='bad_password'?'رابط العهدة يحتاج تحديث من مدير الموقع. جرّب بعدين.':'تعذّر فتح العهدة، تأكد من الإنترنت وحاول مرة ثانية.')}
 }
 function renderCP(){
-  const{cus:c,items:I,fund,by}=cpData,ap=r2(I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0)),P=I.filter(i=>i.status==='pending'),pe=r2(P.reduce((t,i)=>t+(+i.amount||0),0)),left=r2(c.amount-ap-pe),closed=c.status==='closed',handed=c.status==='handed',isOpen=!closed&&!handed;
+  const{cus:c,items:I,fund,by}=cpData,ap=r2(I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0)),P=I.filter(i=>i.status==='pending'),pe=r2(P.reduce((t,i)=>t+(+i.amount||0),0)),A=cpData.adds||[],ask=A.filter(a=>a.status==='asked'),recv=r2(A.filter(a=>a.status==='received').reduce((t,a)=>t+(+a.amount||0),0)),T=r2((+c.amount||0)+recv),left=r2(T-ap-pe),closed=c.status==='closed',handed=c.status==='handed',isOpen=!closed&&!handed;
   $('fund-name').textContent=fund||'الصندوق';$('cp-main').hidden=false;$('cp-err').hidden=true;
   $('cp-title').textContent=`عهدة ${c.name}`;$('cp-sub').textContent=`${c.purpose?c.purpose+'، ':''}استلمتها ${dL(c.date)}`;
-  $('cp-fig').innerHTML=`<div><span>مبلغ العهدة</span><b>${R(c.amount)}</b></div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(+c.returned<0?'لك من الصندوق':'رجع للصندوق'):left<0?'تجاوزت العهدة بـ':'المتبقي معك'}</span><b>${R(closed?Math.abs(+c.returned||0):Math.abs(left))}</b></div>`;
+  $('cp-fig').innerHTML=`<div><span>مبلغ العهدة</span><b>${R(T)}</b>${recv?`<small>${N(c.amount)} + ${N(recv)} إضافات</small>`:''}</div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}<div><span>${closed?(+c.returned<0?'لك من الصندوق':'رجع للصندوق'):left<0?'تجاوزت العهدة بـ':'المتبقي معك'}</span><b>${R(closed?Math.abs(+c.returned||0):Math.abs(left))}</b></div>`;
+  const to0=esc(by?.name||'مدير الصندوق');
+  $('cp-ask').innerHTML=(closed?'':ask.map(a=>`<div class="ask"><p style="margin:0">أضاف لك ${to0} مبلغ <b>${R(a.amount)}</b> على هذي العهدة${a.note?`، وكتب: «${esc(a.note)}»`:''}.</p><p style="margin:8px 0 0;font-weight:700">هل استلمت المبلغ؟</p><div class="acts"><button type="button" class="pri" data-ry="${esc(a.id)}">نعم، استلمته</button><button type="button" data-rn="${esc(a.id)}">لا، ما استلمته</button></div></div>`).join(''))+
+    (cpAns?`<div class="ask done"><p style="margin:0">${cpAns.ok?`تم، وانضاف ${R(cpAns.a.amount)} على عهدتك، وصار مبلغها ${R(T)} ✅`:`سجّلنا إنك ما استلمت ${R(cpAns.a.amount)}، والمدير بيشوف ردّك.`}</p><div class="acts"><a class="wa" href="${esc(waLink(by?.phone||'',['السلام عليكم ورحمة الله',cpAns.ok?`استلمت المبلغ المضاف على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}: ${R(cpAns.a.amount)}، وصار مبلغ العهدة ${R(T)}.`:`وصلني طلب تأكيد استلام ${R(cpAns.a.amount)} على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وأنا ما استلمته للحين.`,'',c.name].join('\n')))}" target="_blank" rel="noopener">${WAI}أبلغ ${to0} بالواتساب</a></div></div>`:'');
+  const D=A.filter(a=>a.status!=='asked');
+  $('cp-adds').innerHTML=D.length?`<p class="mute small" style="margin:10px 0 0">${D.map(a=>`${a.status==='received'?'✓':'✗'} إضافة ${R(a.amount)}${a.note?` («${esc(a.note)}»)`:''}: ${a.status==='received'?'استلمتها':'قلت إنك ما استلمتها'} ${dms(a.answered)}`).join('<br>')}</p>`:'';
   $('cp-form-box').hidden=!isOpen;$('cp-closed').hidden=isOpen;$('cp-hand-box').hidden=!isOpen||(cpData.v||0)<7;
   if(handed)$('cp-closed').textContent=`سلّمت العهدة في ${dL(c.handed)}، وتنتظر اعتماد ${by?.name||'مدير الصندوق'} للتسوية. ما تقدر تضيف أو تعدّل مصروفات بعد التسليم، وإذا تبي تعدّل شي كلّم المدير.`;
   else if(closed)$('cp-closed').textContent=`تمت تسوية هذي العهدة في ${dL(c.closed)}. المصروفات المعتمدة ${R(c.spent)}${+c.returned>0?`، والمُعاد للصندوق ${R(c.returned)}`:+c.returned<0?`، ولك من الصندوق ${R(-c.returned)}`:''}. جزاك الله خيرًا.`;
@@ -1169,7 +1216,7 @@ function renderCP(){
   $('cp-file-box').hidden=(cpData.v||0)<6;
   $('cp-list').innerHTML=L.length?L.map(i=>`<div class="ci ${i.status}"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.status==='rejected'&&i.note?'، السبب: '+esc(i.note):''}</small>${i.file?`<button class="fbtn" data-cf="${esc(i.id)}">📎 الفاتورة</button>`:''}</div>${i.status==='pending'&&isOpen?`<div class="racts"><span class="tag warn">بانتظار الاعتماد</span><button data-ce="${esc(i.id)}">تعديل</button><button data-cd="${esc(i.id)}">حذف</button></div>`:`<span class="tag${i.status==='approved'?'':' warn'}">${i.status==='approved'?'معتمد ✓':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد'}</span>`}</div>`).join(''):'<p class="mute" style="margin:0">ما سجّلت مصروفات للحين.</p>';
   const nb=$('cp-notify'),to=esc(by?.name||'مدير الصندوق');
-  if(handed){const msg=['السلام عليكم ورحمة الله',`سلّمت العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,`▪️ مبلغ العهدة: ${R(c.amount)}`,`▪️ المصروفات المسجّلة: ${R(r2(ap+pe))}`,left>=0?`▪️ الباقي معي للصندوق: ${R(left)}`:`▪️ صرفت زيادة: ${R(-left)}`,...(c.handNote?[`▪️ ملاحظة: ${c.handNote}`]:[]),'',`تقدر تعتمد التسوية من الموقع: ${BASE}`,'',c.name].join('\n');
+  if(handed){const msg=['السلام عليكم ورحمة الله',`سلّمت العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وتفاصيلها:`,`▪️ مبلغ العهدة: ${R(T)}`,`▪️ المصروفات المسجّلة: ${R(r2(ap+pe))}`,left>=0?`▪️ الباقي معي للصندوق: ${R(left)}`:`▪️ صرفت زيادة: ${R(-left)}`,...(c.handNote?[`▪️ ملاحظة: ${c.handNote}`]:[]),'',`تقدر تعتمد التسوية من الموقع: ${BASE}`,'',c.name].join('\n');
     nb.innerHTML=`<a class="wa big" href="${esc(waLink(by?.phone||'',msg))}" target="_blank" rel="noopener">${WAI}أبلغ ${to} بالواتساب</a><p class="mute" style="font-size:13px;margin:6px 0 0">عشان يعتمد تسوية العهدة.</p>`}
   else if(P.length&&isOpen){const msg=['السلام عليكم ورحمة الله',`سجّلت مصروفات على العهدة${c.purpose?` الخاصة بـ«${c.purpose}»`:''}، وهي بانتظار اعتمادك:`,...P.map(i=>`▪️ ${i.desc}: ${R(i.amount)}`),`المجموع: ${R(pe)}`,'',`تقدر تعتمدها من الموقع: ${BASE}`,'',c.name].join('\n');
     nb.innerHTML=`<a class="wa big" href="${esc(waLink(by?.phone||'',msg))}" target="_blank" rel="noopener">${WAI}أبلغ ${esc(by?.name||'مدير الصندوق')} بالواتساب</a><p class="mute" style="font-size:13px;margin:6px 0 0">عشان يعتمد المصروفات اللي سجّلتها.</p>`}
@@ -1192,10 +1239,19 @@ $('cp-file').addEventListener('change',async()=>{const f=$('cp-file').files[0];i
   try{cpFile=await prepFile(f);cpFileUI(`${f.name} (${kb(cpFile.size)})`)}catch(e){cpFile=undefined;$('cp-file').value='';toast(e.message==='big'?'الفاتورة كبيرة، الحد 8 ميغابايت':'الفاتورة لازم تكون صورة أو PDF')}});
 $('cp-unpick').addEventListener('click',()=>{const had=cpEdit&&cpData.items.find(x=>x.id===cpEdit)?.file;cpFile=had?null:undefined;$('cp-file').value='';cpFileUI('')});
 $('cp-cancel').addEventListener('click',cpReset);
+let cpAns=null;
+$('cp-ask').addEventListener('click',async e=>{
+  const y=e.target.closest('[data-ry]'),n=e.target.closest('[data-rn]');if(!y&&!n)return;
+  const id=y?y.dataset.ry:n.dataset.rn,a=(cpData.adds||[]).find(x=>x.id===id);if(!a)return;
+  if(n&&!confirm(`متأكد إنك ما استلمت ${R(a.amount)}؟`))return;
+  const bs=$('cp-ask').querySelectorAll('button');bs.forEach(b=>b.disabled=true);
+  try{cpData=await api({op:'cus_rcv',c:CP.c,k:CP.k,id,ok:!!y});cpAns={a,ok:!!y};renderCP();toast(y?'تم، انضاف المبلغ على عهدتك':'سجّلنا إنك ما استلمت المبلغ')}
+  catch(err){bs.forEach(b=>b.disabled=false);toast(err.code==='answered'?'سبق ورديت على هذا الطلب':err.code==='closed'?'العهدة انقفلت':'تعذّر الحفظ، تأكد من الإنترنت وحاول مرة ثانية');cpLoad(true)}
+});
 $('cp-hand').addEventListener('click',()=>{
-  const{cus:c,items:I}=cpData,ap=I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0),pe=I.filter(i=>i.status==='pending').reduce((t,i)=>t+(+i.amount||0),0),left=r2(c.amount-ap-pe);
+  const{cus:c,items:I}=cpData,ap=I.filter(i=>i.status==='approved').reduce((t,i)=>t+(+i.amount||0),0),pe=I.filter(i=>i.status==='pending').reduce((t,i)=>t+(+i.amount||0),0),T=r2((+c.amount||0)+(cpData.adds||[]).filter(a=>a.status==='received').reduce((t,a)=>t+(+a.amount||0),0)),left=r2(T-ap-pe);
   openDlg(`<h3>تسليم العهدة</h3>
-  <p class="plan">مبلغ العهدة ${R(c.amount)}، والمصروفات اللي سجّلتها ${R(r2(ap+pe))}. ${left>0?`الباقي معك للصندوق ${R(left)}.`:left<0?`صرفت أكثر من العهدة بـ${R(-left)}.`:'صرفت العهدة كاملة.'}</p>
+  <p class="plan">مبلغ العهدة ${R(T)}، والمصروفات اللي سجّلتها ${R(r2(ap+pe))}. ${left>0?`الباقي معك للصندوق ${R(left)}.`:left<0?`صرفت أكثر من العهدة بـ${R(-left)}.`:'صرفت العهدة كاملة.'}</p>
   <label for="d-note">ملاحظة للمدير <span class="opt">اختياري</span></label><input id="d-note" maxlength="200" placeholder="مثل: سلّمت الباقي نقدًا">
   <p class="mute" style="font-size:13px;margin:10px 0 0">بعد التسليم ما تقدر تضيف أو تعدّل مصروفات، والمدير يعتمد التسوية.</p>
   <div class="acts"><button class="pri" data-a="ok">تسليم العهدة</button><button data-a="close">إلغاء</button></div>`,async a=>{
@@ -1295,9 +1351,9 @@ const REPS=[
     return{title:`كشف حساب الصندوق لسنة ${Y(y)}`,head,rows:[['',`رصيد منقول من ${Y(y-1)}`,'','',carry],...inY.map(row)],foot:['','المجموع',r2(i),r2(o),r2(carry+i-o)],money:[2,3,4]}}},
   {id:'cus',name:'العهد',desc:'كل عهدة: لمن، وكم، والغرض، وكم انعتمد من مصروفاتها، وكم باقي أو رجع.',per:'yearall',build({y,all}){
     const L=[...S.cus.values()].filter(c=>all||String(c.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0,ts=0,tp=0;
-    const rows=L.map(c=>{const ap=cSum(c.id,'approved'),pe=cSum(c.id,'pending'),cl=c.status==='closed';ta+=+c.amount||0;ts+=ap;tp+=pe;
-      return[c.date||'',c.name||'',c.phone||'',c.purpose||'',r2(+c.amount||0),r2(ap),pe?r2(pe):'',r2(cl?+c.returned||0:c.amount-ap),ST[c.status]||'مفتوحة',c.closed||'']});
-    return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','الغرض','المبلغ','المعتمد','بانتظار الاعتماد','الباقي أو المُعاد','الحالة','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),r2(ts),tp?r2(tp):'','','',''],money:[4,5,6,7],empty:'ما فيه عهد.'}}},
+    let tx=0;const rows=L.map(c=>{const ap=cSum(c.id,'approved'),pe=cSum(c.id,'pending'),cl=c.status==='closed',T=cTot(c),ad=cAddSum(c.id,'received');ta+=T;tx+=ad;ts+=ap;tp+=pe;
+      return[c.date||'',c.name||'',c.phone||'',c.purpose||'',T,ad?ad:'',r2(ap),pe?r2(pe):'',r2(cl?+c.returned||0:T-ap),ST[c.status]||'مفتوحة',c.closed||'']});
+    return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','الغرض','المبلغ','منها إضافات','المعتمد','بانتظار الاعتماد','الباقي أو المُعاد','الحالة','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),tx?r2(tx):'',r2(ts),tp?r2(tp):'','','',''],money:[4,5,6,7,8],empty:'ما فيه عهد.'}}},
   {id:'cusi',name:'مصروفات العهد',desc:'كل مصروف سجّله أصحاب العهد، وحالته: معتمد أو بانتظار الاعتماد أو مرفوض.',per:'yearall',build({y,all}){
     const L=[...S.items.values()].filter(i=>all||String(i.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0;
     const rows=L.map(i=>{const c=S.cus.get(i.custody);if(i.status==='approved')ta+=+i.amount||0;return[i.date||'',c?.name||'',c?.purpose||'',i.desc||'',r2(+i.amount||0),i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد',i.status==='approved'?grpL(i):'',i.file?'مرفقة':'',i.note||'']});
@@ -1578,7 +1634,7 @@ async function load(){
   try{
     const j=await api({op:'data'}),first=!S.role;
     S.role=j.me?.role||null;S.me=j.me||null;S.set=j.set||{};S.agg=j.agg||null;S.apiV=j.v||3;if(S.set.theme&&S.set.theme!==THEME){applyTheme(S.set.theme);ls.set('fund-theme',S.set.theme)}
-    for(const[k,a]of[['mem',j.mem],['pay',j.pay],['mov',j.mov],['users',j.users],['cus',j.cus],['items',j.items]])S[k]=new Map((a||[]).map(x=>[x.id,x]));
+    for(const[k,a]of[['mem',j.mem],['pay',j.pay],['mov',j.mov],['users',j.users],['cus',j.cus],['items',j.items],['adds',j.adds]])S[k]=new Map((a||[]).map(x=>[x.id,x]));
     S.seen={set:1,mem:1,pay:1,mov:1};S.ok={set:1,mem:1,pay:1,mov:1};S.loadedAt=Date.now();note('');fillSet();applyMode();
     if(first){let t='grid';try{t=sessionStorage.getItem('fund-tab')||'grid'}catch{}show(t)}
     render();if(first&&S.hi){toast(S.hi);S.hi=''}

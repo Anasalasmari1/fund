@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 8;
+const VERSION = 9;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -41,6 +41,11 @@ const TABLES = {
     cols: ['id', 'custody', 'amount', 'desc', 'date', 'status', 'group', 'reason', 'move', 'note', 'created', 'decided', 'file'],
     head: ['المعرّف', 'معرّف العهدة', 'المبلغ', 'البيان', 'التاريخ', 'الحالة', 'المجموعة', 'السبب', 'معرّف المصروف', 'ملاحظة', 'وقت التسجيل', 'وقت القرار', 'الفاتورة (ملف في درايف)']
   },
+  cusAdds: {
+    sheet: 'زيادات العهد',
+    cols: ['id', 'custody', 'amount', 'note', 'status', 'created', 'answered', 'by'],
+    head: ['المعرّف', 'معرّف العهدة', 'المبلغ', 'ملاحظة', 'الحالة', 'وقت الإضافة', 'وقت رد صاحب العهدة', 'أضافها']
+  },
   users: {
     sheet: 'المستخدمون',
     cols: ['id', 'role', 'name', 'phone', 'email', 'hash', 'salt', 'created'],
@@ -52,20 +57,20 @@ const SETTINGS = {
   keys: ['name', 'def', 'opening', 'openDate', 'bank', 'bankDate', 'theme'],
   labels: ['اسم الصندوق', 'المبلغ الشهري المعتاد', 'الرصيد الافتتاحي', 'تاريخ الرصيد الافتتاحي', 'رصيد البنك', 'تاريخ رصيد البنك', 'ألوان الموقع']
 };
-const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank', 'spent', 'returned', 'decided'];
+const NUMBER_COLS = ['amount', 'due', 'created', 'at', 'def', 'opening', 'bank', 'spent', 'returned', 'decided', 'answered'];
 const MONTH_COLS = ['start', 'end', 'month'];
 const DATE_COLS = ['date', 'openDate', 'bankDate', 'closed', 'handed'];
 const KIND_TO_SHEET = { in: 'دخل', out: 'خرج' };
 const KIND_FROM_SHEET = { 'دخل': 'in', 'خرج': 'out', in: 'in', out: 'out' };
-const STATUS_TO_SHEET = { open: 'مفتوحة', handed: 'سلّمها وتنتظر التسوية', closed: 'مسوّاة', pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
-const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'سلّمها وتنتظر التسوية': 'handed', 'مسوّاة': 'closed', 'مسواة': 'closed', 'بانتظار الاعتماد': 'pending', 'معتمد': 'approved', 'مرفوض': 'rejected' };
+const STATUS_TO_SHEET = { open: 'مفتوحة', handed: 'سلّمها وتنتظر التسوية', closed: 'مسوّاة', pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض', asked: 'بانتظار تأكيد الاستلام', received: 'استلمها', refused: 'قال ما استلمها' };
+const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'سلّمها وتنتظر التسوية': 'handed', 'مسوّاة': 'closed', 'مسواة': 'closed', 'بانتظار الاعتماد': 'pending', 'معتمد': 'approved', 'مرفوض': 'rejected', 'بانتظار تأكيد الاستلام': 'asked', 'استلمها': 'received', 'قال ما استلمها': 'refused' };
 const ROLE_TO_SHEET = { dev: 'مبرمج تقني', manager: 'مدير الصندوق' };
 const ROLE_FROM_SHEET = { 'مبرمج تقني': 'dev', 'المبرمج التقني': 'dev', 'مدير الصندوق': 'manager', dev: 'dev', manager: 'manager' };
 
 /* ---------- تشغيل لأول مرة ---------- */
 
 function setup() {
-  ['members', 'payments', 'moves', 'custody', 'cusItems', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
+  ['members', 'payments', 'moves', 'custody', 'cusItems', 'cusAdds', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
   secret_();
   ensureDev_();
   invoiceFolder_();
@@ -96,6 +101,7 @@ function doPost(e) {
       case 'cus_add': return out_(withLock_(function () { return cusAdd_(req); }));
       case 'cus_del': return out_(withLock_(function () { return cusDel_(req); }));
       case 'cus_hand': return out_(withLock_(function () { return cusHand_(req); }));
+      case 'cus_rcv': return out_(withLock_(function () { return cusRcv_(req); }));
       case 'cus_file': {
         const c = cusAuth_(req), it = readTable_('cusItems').filter(function (i) { return i.custody === c.id && i.id === String(req.id || ''); })[0];
         if (!it) fail_('no_file');
@@ -298,13 +304,14 @@ function withLock_(fn) {
 
 function data_(who) {
   const set = readSettings_(), mem = readTable_('members'), pay = readTable_('payments'), mov = readTable_('moves');
-  const me = { role: who.role, name: who.name, id: who.id }, cus = readTable_('custody'), items = readTable_('cusItems');
+  const me = { role: who.role, name: who.name, id: who.id }, cus = readTable_('custody'), items = readTable_('cusItems'), adds = readTable_('cusAdds');
   if (who.role === 'member') {
     const own = cus.filter(function (c) { return c.member === who.id; }), ids = own.map(function (c) { return c.id; });
     return {
       ok: true, v: VERSION, at: Date.now(), me: me,
       cus: own,
       items: items.filter(function (i) { return ids.indexOf(i.custody) >= 0; }),
+      adds: adds.filter(function (a) { return ids.indexOf(a.custody) >= 0; }),
       set: { name: set.name || '', theme: set.theme || '' },
       mem: mem.filter(function (m) { return m.id === who.id; }),
       pay: pay.filter(function (p) { return p.member === who.id; }),
@@ -314,7 +321,7 @@ function data_(who) {
       agg: agg_(set, mem, pay, mov)
     };
   }
-  const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov, cus: cus, items: items };
+  const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov, cus: cus, items: items, adds: adds };
   if (who.role === 'dev') {
     o.users = readTable_('users').map(function (u) {
       return { id: u.id, role: u.role, name: u.name, phone: u.phone, email: u.email, created: u.created };
@@ -407,6 +414,7 @@ function cusView_(c) {
     ok: true, v: VERSION, fund: readSettings_().name || '', theme: readSettings_().theme || '',
     cus: { id: c.id, name: c.name, amount: c.amount, purpose: c.purpose, date: c.date, status: c.status, spent: c.spent, returned: c.returned, closed: c.closed, handed: c.handed, handNote: c.handNote },
     items: items.map(function (i) { return { id: i.id, amount: i.amount, desc: i.desc, date: i.date, status: i.status, note: i.note, created: i.created, file: !!i.file }; }),
+    adds: readTable_('cusAdds').filter(function (a) { return a.custody === c.id; }).map(function (a) { return { id: a.id, amount: a.amount, note: a.note, status: a.status, created: a.created, answered: a.answered }; }),
     by: u ? { name: u.name, phone: u.phone, role: u.role } : null
   };
 }
@@ -461,6 +469,19 @@ function cusHand_(req) {
   c.handed = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
   c.handNote = String(req.note || '').trim().slice(0, 200);
   upsert_('custody', c);
+  return cusView_(c);
+}
+
+/** صاحب العهدة يأكّد إنه استلم مبلغ أضافه المدير على العهدة (أو يقول ما استلمه). */
+function cusRcv_(req) {
+  const c = cusAuth_(req);
+  if (c.status === 'closed') fail_('closed');
+  const a = readTable_('cusAdds').filter(function (x) { return x.custody === c.id && x.id === String(req.id || ''); })[0];
+  if (!a) fail_('bad_request');
+  if (a.status !== 'asked') fail_('answered');
+  a.status = req.ok === true ? 'received' : 'refused';
+  a.answered = Date.now();
+  upsert_('cusAdds', a);
   return cusView_(c);
 }
 

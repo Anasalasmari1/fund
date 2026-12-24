@@ -12,14 +12,14 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 9;
+const VERSION = 10;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
   members: {
     sheet: 'الأعضاء',
-    cols: ['id', 'name', 'amount', 'start', 'end', 'note', 'created', 'phone'],
-    head: ['المعرّف', 'الاسم', 'المبلغ الشهري', 'بداية الاشتراك', 'نهاية الاشتراك', 'ملاحظة', 'الترتيب', 'الجوال']
+    cols: ['id', 'name', 'amount', 'start', 'end', 'note', 'created', 'phone', 'pin', 'pinSalt'],
+    head: ['المعرّف', 'الاسم', 'المبلغ الشهري', 'بداية الاشتراك', 'نهاية الاشتراك', 'ملاحظة', 'الترتيب', 'الجوال', 'الرقم السري (مشفّر)', 'ملح الرقم السري']
   },
   payments: {
     sheet: 'الدفعات',
@@ -66,11 +66,32 @@ const STATUS_TO_SHEET = { open: 'مفتوحة', handed: 'سلّمها وتنتظ
 const STATUS_FROM_SHEET = { 'مفتوحة': 'open', 'سلّمها وتنتظر التسوية': 'handed', 'مسوّاة': 'closed', 'مسواة': 'closed', 'بانتظار الاعتماد': 'pending', 'معتمد': 'approved', 'مرفوض': 'rejected', 'بانتظار تأكيد الاستلام': 'asked', 'استلمها': 'received', 'قال ما استلمها': 'refused' };
 const ROLE_TO_SHEET = { dev: 'مبرمج تقني', manager: 'مدير الصندوق' };
 const ROLE_FROM_SHEET = { 'مبرمج تقني': 'dev', 'المبرمج التقني': 'dev', 'مدير الصندوق': 'manager', dev: 'dev', manager: 'manager' };
+const PIN_TRIES = 5, PIN_LOCK_MIN = 15;
+
+/** سجل العمليات: كل تعديل ينكتب في ورقة «سجل العمليات» بالشيت. */
+const LOG = {
+  sheet: 'سجل العمليات',
+  head: ['الوقت', 'الاسم', 'الجوال / الإيميل', 'الدور', 'الصفحة', 'العملية', 'السجل', 'قبل', 'بعد'],
+  widths: [150, 120, 160, 110, 170, 80, 260, 300, 300]
+};
+const PAGE = { members: 'الأعضاء', payments: 'جدول الدفعات', custody: 'العهد', cusItems: 'العهد ← مصروفات العهدة', cusAdds: 'العهد ← إضافة مبلغ', users: 'الإعدادات ← المستخدمون' };
+const FIELD = {
+  members: { name: 'الاسم', phone: 'الجوال', amount: 'المبلغ الشهري', start: 'بداية الاشتراك', end: 'نهاية الاشتراك', note: 'ملاحظة' },
+  payments: { member: 'العضو', month: 'الشهر', amount: 'المبلغ المدفوع', due: 'المطلوب', note: 'ملاحظة' },
+  moves: { kind: 'النوع', amount: 'المبلغ', date: 'التاريخ', desc: 'البيان', group: 'المجموعة', reason: 'السبب', member: 'العضو', from: 'من' },
+  custody: { name: 'الاسم', phone: 'الجوال', member: 'العضو', amount: 'المبلغ', purpose: 'الغرض', date: 'تاريخ الاستلام', status: 'الحالة', spent: 'المصروف', returned: 'المُعاد', closed: 'تاريخ التسوية', handed: 'تاريخ التسليم', handNote: 'ملاحظة التسليم' },
+  cusItems: { amount: 'المبلغ', desc: 'البيان', date: 'التاريخ', status: 'الحالة', group: 'المجموعة', reason: 'السبب', note: 'ملاحظة', file: 'الفاتورة' },
+  cusAdds: { amount: 'المبلغ', note: 'ملاحظة', status: 'الحالة' },
+  users: { name: 'الاسم', role: 'الدور', phone: 'الجوال', email: 'الإيميل' }
+};
+const THEME_NAMES = { emerald: 'الرياض الليلي', navy: 'كحلي ووردي', teal: 'فيروزي وذهبي', green: 'أخضر سعودي', royal: 'أزرق ملكي', violet: 'بنفسجي وذهبي', wine: 'عنابي وبيج', black: 'أسود وذهبي', sunset: 'برتقالي غروب', slate: 'رمادي وأخضر', ocean: 'تركوازي وبرتقالي' };
+var RT_ = {}, LOGQ_ = [], ACTOR_ = null;
 
 /* ---------- تشغيل لأول مرة ---------- */
 
 function setup() {
   ['members', 'payments', 'moves', 'custody', 'cusItems', 'cusAdds', 'users'].forEach(function (k) { sheet_(TABLES[k]); });
+  logSheet_();
   secret_();
   ensureDev_();
   invoiceFolder_();
@@ -88,6 +109,7 @@ function doGet() {
 }
 
 function doPost(e) {
+  RT_ = {}; LOGQ_ = []; ACTOR_ = null;
   let req;
   try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
   catch (err) { return out_({ ok: false, code: 'bad_request' }); }
@@ -98,10 +120,10 @@ function doPost(e) {
       case 'forgot': return out_(forgot_(req));
       case 'reset': return out_(reset_(req));
       case 'cus_get': return out_(cusView_(cusAuth_(req)));
-      case 'cus_add': return out_(withLock_(function () { return cusAdd_(req); }));
-      case 'cus_del': return out_(withLock_(function () { return cusDel_(req); }));
-      case 'cus_hand': return out_(withLock_(function () { return cusHand_(req); }));
-      case 'cus_rcv': return out_(withLock_(function () { return cusRcv_(req); }));
+      case 'cus_add': return out_(logged_(function () { return cusAdd_(req); }));
+      case 'cus_del': return out_(logged_(function () { return cusDel_(req); }));
+      case 'cus_hand': return out_(logged_(function () { return cusHand_(req); }));
+      case 'cus_rcv': return out_(logged_(function () { return cusRcv_(req); }));
       case 'cus_file': {
         const c = cusAuth_(req), it = readTable_('cusItems').filter(function (i) { return i.custody === c.id && i.id === String(req.id || ''); })[0];
         if (!it) fail_('no_file');
@@ -120,7 +142,8 @@ function doPost(e) {
     }
     if (req.op === 'write') {
       if (who.role === 'member') fail_('forbidden');
-      return out_(withLock_(function () {
+      ACTOR_ = actor_(who);
+      return out_(logged_(function () {
         (req.ops || []).forEach(function (op) { applyOp_(op, who); });
         return { ok: true };
       }));
@@ -144,9 +167,54 @@ function login_(req) {
     return session_(u.role, u, STAFF_DAYS);
   }
   const ph = isEmail_(id) ? '' : phone_(id);
-  const m = ph ? readTable_('members').filter(function (x) { return x.phone && x.phone === ph; })[0] : null;
-  if (!m) { Utilities.sleep(700); return { ok: false, code: 'not_found' }; }
+  if (!ph) { Utilities.sleep(700); return { ok: false, code: 'not_found' }; }
+  const m = readTable_('members').filter(function (x) { return x.phone && x.phone === ph; })[0];
+  if (m && !m.pin) return { ok: false, code: 'no_pin' };
+  if (!req.pin) return { ok: false, code: 'need_pin' };
+  const C = CacheService.getScriptCache(), k = 'pf:' + ph, tries = +(C.get(k) || 0);
+  if (tries >= PIN_TRIES) return { ok: false, code: 'locked', minutes: PIN_LOCK_MIN };
+  if (!m || !checkPin_(m, req.pin)) {
+    C.put(k, String(tries + 1), PIN_LOCK_MIN * 60);
+    Utilities.sleep(900);
+    return { ok: false, code: tries + 1 >= PIN_TRIES ? 'locked' : 'bad_pin', left: PIN_TRIES - tries - 1, minutes: PIN_LOCK_MIN };
+  }
+  C.remove(k);
   return session_('member', m, MEMBER_DAYS);
+}
+
+/* ---------- الرقم السري للأعضاء ---------- */
+
+function setPin_(m, pin) { m.pinSalt = Utilities.getUuid().replace(/-/g, ''); m.pin = hash_(String(pin), m.pinSalt); }
+function checkPin_(m, pin) { return !!(m.pin && m.pinSalt) && /^\d{4}$/.test(String(pin)) && hash_(String(pin), m.pinSalt) === m.pin; }
+function pinOk_(pin) { return /^\d{4}$/.test(String(pin || '')); }
+
+/** المدير يحط رقم سري لعضو (أو لأكثر من عضو). */
+function savePins_(list) {
+  const mem = readTable_('members');
+  (list || []).forEach(function (x) {
+    const m = mem.filter(function (y) { return y.id === String(x.id || ''); })[0];
+    if (!m) fail_('bad_request');
+    if (!pinOk_(x.pin)) fail_('bad_pin_format');
+    const had = !!m.pin;
+    setPin_(m, x.pin);
+    upsert_('members', m);
+    if (m.phone) CacheService.getScriptCache().remove('pf:' + m.phone);
+    logAdd_('الأعضاء', had ? 'تعديل' : 'إضافة', m.name, had ? 'الرقم السري: كان محدد' : 'الرقم السري: ما كان محدد', 'الرقم السري: تم تعيين رقم جديد');
+  });
+}
+
+/** العضو نفسه يغيّر رقمه السري. */
+function memberPin_(who, req) {
+  const m = who.rec;
+  if (!checkPin_(m, req.old)) { Utilities.sleep(900); return { ok: false, code: 'bad_pin' }; }
+  if (!pinOk_(req.pin)) return { ok: false, code: 'bad_pin_format' };
+  ACTOR_ = actor_(who);
+  return logged_(function () {
+    setPin_(m, req.pin);
+    upsert_('members', m);
+    logAdd_('حسابي', 'تعديل', m.name, 'الرقم السري: القديم', 'الرقم السري: غيّره العضو بنفسه');
+    return session_('member', m, MEMBER_DAYS);
+  });
 }
 
 function forgot_(req) {
@@ -186,17 +254,19 @@ function reset_(req) {
     return { ok: false, code: 'bad_code' };
   }
   if (String(req.password || '').length < 6) return { ok: false, code: 'weak_password' };
-  withLock_(function () { setPw_(u, String(req.password)); upsert_('users', u); });
+  ACTOR_ = actor_({ role: u.role, name: u.name, rec: u });
+  logged_(function () { setPw_(u, String(req.password)); upsert_('users', u); logAdd_('تسجيل الدخول', 'تعديل', u.name, 'كلمة السر: القديمة', 'كلمة السر: استعادها برمز الإيميل'); });
   C.remove(k);
   return session_(u.role, u, STAFF_DAYS);
 }
 
 function passwd_(who, req) {
-  if (who.role === 'member') fail_('forbidden');
+  if (who.role === 'member') return memberPin_(who, req);
   const u = who.rec;
   if (!checkPw_(u, req.old)) { Utilities.sleep(900); return { ok: false, code: 'bad_password' }; }
   if (String(req.password || '').length < 6) return { ok: false, code: 'weak_password' };
-  withLock_(function () { setPw_(u, String(req.password)); upsert_('users', u); });
+  ACTOR_ = actor_(who);
+  logged_(function () { setPw_(u, String(req.password)); upsert_('users', u); logAdd_('حسابي', 'تعديل', u.name, 'كلمة السر: القديمة', 'كلمة السر: تغيّرت'); });
   return session_(u.role, u, STAFF_DAYS);
 }
 
@@ -244,7 +314,7 @@ function auth_(token) {
   if (!p || !(p.x > Date.now())) return null;
   if (p.r === 'member') {
     const m = readTable_('members').filter(function (x) { return x.id === p.u; })[0];
-    if (!m || !m.phone || stamp_('member', m) !== p.k) return null;
+    if (!m || !m.phone || !m.pin || stamp_('member', m) !== p.k) return null;
     return { role: 'member', id: m.id, name: m.name, rec: m };
   }
   const u = readTable_('users').filter(function (x) { return x.id === p.u; })[0];
@@ -253,7 +323,7 @@ function auth_(token) {
 }
 
 function stamp_(role, rec) {
-  if (role === 'member') return hex_(digest_('m|' + rec.phone)).slice(0, 12);
+  if (role === 'member') return hex_(digest_('m|' + rec.phone + '|' + (rec.pinSalt || ''))).slice(0, 12);
   return String(rec.salt || '').slice(0, 12);
 }
 
@@ -302,6 +372,8 @@ function withLock_(fn) {
 
 /* ---------- البيانات حسب الدور ---------- */
 
+function pubMem_(m) { const o = Object.assign({}, m); o.hasPin = !!m.pin; delete o.pin; delete o.pinSalt; return o; }
+
 function data_(who) {
   const set = readSettings_(), mem = readTable_('members'), pay = readTable_('payments'), mov = readTable_('moves');
   const me = { role: who.role, name: who.name, id: who.id }, cus = readTable_('custody'), items = readTable_('cusItems'), adds = readTable_('cusAdds');
@@ -313,7 +385,7 @@ function data_(who) {
       items: items.filter(function (i) { return ids.indexOf(i.custody) >= 0; }),
       adds: adds.filter(function (a) { return ids.indexOf(a.custody) >= 0; }),
       set: { name: set.name || '', theme: set.theme || '' },
-      mem: mem.filter(function (m) { return m.id === who.id; }),
+      mem: mem.filter(function (m) { return m.id === who.id; }).map(pubMem_),
       pay: pay.filter(function (p) { return p.member === who.id; }),
       mov: mov.filter(function (v) { return v.kind === 'out'; }).map(function (v) {
         return { id: v.id, kind: 'out', amount: v.amount, date: v.date, desc: v.desc, group: v.group, reason: v.reason, created: v.created };
@@ -321,7 +393,7 @@ function data_(who) {
       agg: agg_(set, mem, pay, mov)
     };
   }
-  const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem, pay: pay, mov: mov, cus: cus, items: items, adds: adds };
+  const o = { ok: true, v: VERSION, at: Date.now(), me: me, set: set, mem: mem.map(pubMem_), pay: pay, mov: mov, cus: cus, items: items, adds: adds };
   if (who.role === 'dev') {
     o.users = readTable_('users').map(function (u) {
       return { id: u.id, role: u.role, name: u.name, phone: u.phone, email: u.email, created: u.created };
@@ -404,6 +476,7 @@ function cusAuth_(req) {
   const id = String(req.c || ''), k = String(req.k || '');
   const c = id && k ? readTable_('custody').filter(function (x) { return x.id === id; })[0] : null;
   if (!c || !c.key || c.key !== k) { Utilities.sleep(700); fail_('bad_link'); }
+  ACTOR_ = { name: c.name, contact: c.phone, role: 'صاحب عهدة' };
   return c;
 }
 
@@ -432,10 +505,11 @@ function cusAdd_(req) {
   if (!desc) fail_('need_desc');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || '')) ? String(it.date) : Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
   const mine = readTable_('cusItems').filter(function (i) { return i.custody === c.id; });
-  let doc;
+  let doc, before = null;
   if (it.id) {
     doc = mine.filter(function (i) { return i.id === String(it.id); })[0];
     if (!doc || doc.status !== 'pending') fail_('locked');
+    before = Object.assign({}, doc);
   } else {
     if (mine.length >= 300) fail_('too_many');
     doc = { id: 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), custody: c.id, status: 'pending', group: '', reason: '', move: '', note: '', created: Date.now(), decided: null, file: '' };
@@ -448,6 +522,7 @@ function cusAdd_(req) {
     trashFile_(old);
   }
   upsert_('cusItems', doc);
+  logChange_('cusItems', before, doc);
   return cusView_(c);
 }
 
@@ -458,6 +533,7 @@ function cusDel_(req) {
   if (!doc || doc.status !== 'pending') fail_('locked');
   trashFile_(doc.file);
   remove_('cusItems', doc.id);
+  logChange_('cusItems', doc, null);
   return cusView_(c);
 }
 
@@ -465,10 +541,12 @@ function cusDel_(req) {
 function cusHand_(req) {
   const c = cusAuth_(req);
   cusOpen_(c);
+  const before = Object.assign({}, c);
   c.status = 'handed';
   c.handed = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
   c.handNote = String(req.note || '').trim().slice(0, 200);
   upsert_('custody', c);
+  logChange_('custody', before, c);
   return cusView_(c);
 }
 
@@ -479,9 +557,11 @@ function cusRcv_(req) {
   const a = readTable_('cusAdds').filter(function (x) { return x.custody === c.id && x.id === String(req.id || ''); })[0];
   if (!a) fail_('bad_request');
   if (a.status !== 'asked') fail_('answered');
+  const before = Object.assign({}, a);
   a.status = req.ok === true ? 'received' : 'refused';
   a.answered = Date.now();
   upsert_('cusAdds', a);
+  logChange_('cusAdds', before, a);
   return cusView_(c);
 }
 
@@ -523,25 +603,34 @@ function fileOut_(id) {
 function applyOp_(op, who) {
   if (op.op === 'settings') {
     if (who.role !== 'dev') fail_('forbidden');
-    return writeSettings_(op.doc || {});
+    const before = readSettings_(), doc = op.doc || {};
+    writeSettings_(doc);
+    logSettings_(before, doc);
+    return;
   }
+  if (op.op === 'pin') return savePins_(op.list || [{ id: op.id, pin: op.pin }]);
   if (op.op === 'user') return saveUser_(op.doc || {}, who);
   if (op.op === 'userdel') return delUser_(op.id, who);
   if (!TABLES[op.table] || op.table === 'users') fail_('bad_request', 'unknown table');
   if (op.op === 'set') {
     const doc = op.doc || {};
+    const old = doc.id ? readTable_(op.table).filter(function (x) { return x.id === String(doc.id); })[0] || null : null;
     if (op.table === 'members') {
       doc.phone = phone_(doc.phone);
       if (doc.phone && readTable_('members').some(function (m) { return m.id !== doc.id && m.phone === doc.phone; })) fail_('dup_phone');
+      doc.pin = old ? old.pin : '';
+      doc.pinSalt = old ? old.pinSalt : '';
     }
-    return upsert_(op.table, doc);
+    upsert_(op.table, doc);
+    logChange_(op.table, old, doc);
+    return;
   }
   if (op.op === 'del') {
-    if (op.table === 'cusItems') {
-      const it = readTable_('cusItems').filter(function (i) { return i.id === op.id; })[0];
-      if (it) trashFile_(it.file);
-    }
-    return remove_(op.table, op.id);
+    const old = readTable_(op.table).filter(function (x) { return x.id === String(op.id); })[0] || null;
+    if (op.table === 'cusItems' && old) trashFile_(old.file);
+    remove_(op.table, op.id);
+    if (old) logChange_(op.table, old, null);
+    return;
   }
   fail_('bad_request', 'unknown op');
 }
@@ -549,6 +638,7 @@ function applyOp_(op, who) {
 function saveUser_(doc, who) {
   if (who.role !== 'dev') fail_('forbidden');
   const users = readTable_('users'), old = users.filter(function (u) { return u.id === doc.id; })[0];
+  const before = old ? Object.assign({}, old) : null;
   const u = old || { id: String(doc.id || ('u' + Date.now().toString(36))), created: Date.now() };
   u.role = ROLE_TO_SHEET[doc.role] ? doc.role : 'manager';
   u.name = String(doc.name || '').trim().slice(0, 80);
@@ -563,12 +653,16 @@ function saveUser_(doc, who) {
     setPw_(u, String(doc.password));
   } else if (!old) fail_('weak_password');
   upsert_('users', u);
+  logChange_('users', before, u);
+  if (old && doc.password) logAdd_(PAGE.users, 'تعديل', u.name, 'كلمة السر: القديمة', 'كلمة السر: غيّرها المبرمج');
 }
 
 function delUser_(id, who) {
   if (who.role !== 'dev') fail_('forbidden');
   if (id === who.id) fail_('last_dev');
+  const old = readTable_('users').filter(function (u) { return u.id === id; })[0];
   remove_('users', id);
+  if (old) logChange_('users', old, null);
 }
 
 /* ---------- الشيت ---------- */
@@ -617,7 +711,23 @@ function formats_(cols) {
   return [cols.map(function (c) { return NUMBER_COLS.indexOf(c) >= 0 ? 'General' : '@'; })];
 }
 
+/** قراءة الجدول مرة وحدة في كل طلب، ونسخ تتحدّث مع كل كتابة. */
 function readTable_(key) {
+  if (!RT_[key]) RT_[key] = readTableRaw_(key);
+  return RT_[key].map(function (o) { return Object.assign({}, o); });
+}
+function cacheSet_(key, doc) {
+  if (!RT_[key]) return;
+  const o = {};
+  TABLES[key].cols.forEach(function (c) { o[c] = fromCell_(c, toCell_(c, doc[c])); });
+  if (key === 'payments') delete o.memberName;
+  const L = RT_[key];
+  for (let i = 0; i < L.length; i++) if (L[i].id === o.id) { L[i] = o; return; }
+  L.push(o);
+}
+function cacheDel_(key, id) { if (RT_[key]) RT_[key] = RT_[key].filter(function (o) { return o.id !== String(id); }); }
+
+function readTableRaw_(key) {
   const t = TABLES[key], sh = sheet_(t), n = sh.getLastRow();
   if (n < 2) return [];
   return sh.getRange(2, 1, n - 1, t.cols.length).getValues()
@@ -645,11 +755,106 @@ function upsert_(key, doc) {
   let r = rowOf_(sh, doc.id);
   if (r < 0) r = sh.getLastRow() + 1;
   sh.getRange(r, 1, 1, t.cols.length).setNumberFormats(formats_(t.cols)).setValues(values);
+  cacheSet_(key, doc);
 }
 
 function remove_(key, id) {
   const sh = sheet_(TABLES[key]), r = rowOf_(sh, id);
   if (r > 0) sh.deleteRow(r);
+  cacheDel_(key, id);
+}
+
+/* ---------- سجل العمليات ---------- */
+
+function actor_(who) {
+  const r = who.rec || {}, roles = { dev: 'المبرمج التقني', manager: 'مدير الصندوق', member: 'عضو' };
+  return { name: who.name || r.name || '', contact: r.phone || r.email || '', role: roles[who.role] || who.role || '' };
+}
+function logAdd_(page, action, rec, before, after) {
+  const a = ACTOR_ || { name: '', contact: '', role: '' };
+  LOGQ_.push([Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm:ss'), a.name || a.contact || '—', a.contact || '—', a.role || '—', page || '—', action, rec || '—', before || '—', after || '—'].map(safeCell_));
+}
+function safeCell_(v) { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function norm_(k, v) { if (v === '' || v === null || v === undefined) return ''; return String(toCell_(k, v)); }
+function num_(v) { const n = Math.round(Number(v) * 100) / 100; return isNaN(n) ? String(v) : n.toLocaleString('en-US'); }
+function memName_(id) { const m = readTable_('members').filter(function (x) { return x.id === String(id); })[0]; return m ? m.name : String(id); }
+function cusName_(id) { const c = readTable_('custody').filter(function (x) { return x.id === String(id); })[0]; return c ? c.name : ''; }
+function fmtVal_(k, v) {
+  if (v === '' || v === null || v === undefined) return '—';
+  if (k === 'status') return STATUS_TO_SHEET[v] || String(v);
+  if (k === 'kind') return v === 'in' ? 'دخل' : 'خرج';
+  if (k === 'role') return { dev: 'المبرمج التقني', manager: 'مدير الصندوق' }[v] || String(v);
+  if (k === 'file') return 'مرفقة';
+  if (k === 'member') return memName_(v);
+  if (k === 'theme') return THEME_NAMES[v] || String(v);
+  if (NUMBER_COLS.indexOf(k) >= 0) return num_(v);
+  return String(v);
+}
+function recLabel_(table, d) {
+  switch (table) {
+    case 'members': return d.name;
+    case 'payments': return 'دفعة ' + memName_(d.member) + ' لشهر ' + d.month;
+    case 'moves': return d.desc || (d.kind === 'in' ? 'إيراد' : 'مصروف');
+    case 'custody': return 'عهدة ' + d.name;
+    case 'cusItems': return (d.desc || 'مصروف') + ' — عهدة ' + cusName_(d.custody);
+    case 'cusAdds': return 'إضافة ' + num_(d.amount) + ' على عهدة ' + cusName_(d.custody);
+    case 'users': return d.name;
+  }
+  return '';
+}
+/** يسجّل الفرق بين القديم والجديد (أو الإضافة أو الحذف). */
+function logChange_(table, old, neu) {
+  const F = FIELD[table] || {}, keys = Object.keys(F), d = neu || old;
+  if (!d) return;
+  const page = table === 'moves' ? (d.kind === 'in' ? 'الإيرادات' : 'المصروفات') : PAGE[table];
+  const rec = recLabel_(table, d);
+  if (old && neu) {
+    const b = [], a = [];
+    keys.forEach(function (k) {
+      const x = norm_(k, old[k]), y = norm_(k, neu[k]);
+      if (x === y) return;
+      b.push(F[k] + ': ' + fmtVal_(k, old[k]));
+      a.push(F[k] + ': ' + (k === 'file' && x && y ? 'تغيّرت' : fmtVal_(k, neu[k])));
+    });
+    if (b.length) logAdd_(page, 'تعديل', rec, b.join('\n'), a.join('\n'));
+    return;
+  }
+  const lines = keys.filter(function (k) { return norm_(k, d[k]) !== ''; }).map(function (k) { return F[k] + ': ' + fmtVal_(k, d[k]); }).join('\n');
+  if (neu) logAdd_(page, 'إضافة', rec, '—', lines);
+  else logAdd_(page, 'حذف', rec, lines, '—');
+}
+function logSettings_(old, doc) {
+  const b = [], a = [];
+  SETTINGS.keys.forEach(function (k, i) {
+    if (norm_(k, old[k]) === norm_(k, doc[k])) return;
+    b.push(SETTINGS.labels[i] + ': ' + fmtVal_(k, old[k]));
+    a.push(SETTINGS.labels[i] + ': ' + fmtVal_(k, doc[k]));
+  });
+  if (b.length) logAdd_('الإعدادات', 'تعديل', 'إعدادات الصندوق', b.join('\n'), a.join('\n'));
+}
+function logSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(LOG.sheet);
+  if (!sh) {
+    sh = ss.insertSheet(LOG.sheet);
+    sh.setRightToLeft(true);
+    sh.getRange(1, 1, 1, LOG.head.length).setValues([LOG.head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    LOG.widths.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  }
+  return sh;
+}
+function flushLog_() {
+  if (!LOGQ_.length) return;
+  const sh = logSheet_(), rows = LOGQ_;
+  LOGQ_ = [];
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG.head.length).setNumberFormat('@').setValues(rows).setWrap(true).setVerticalAlignment('top');
+}
+/** يقفل، ينفّذ، وبعدين يكتب السجل حتى لو صار خطأ في النص. */
+function logged_(fn) {
+  return withLock_(function () {
+    try { return fn(); } finally { try { flushLog_(); } catch (e) {} }
+  });
 }
 
 function settingsSheet_() {

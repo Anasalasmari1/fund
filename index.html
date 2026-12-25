@@ -106,6 +106,7 @@ body.cusmode #figs,body.cusmode #nav,body.cusmode #abar,body.cusmode #login,body
 .tag.rt-dev{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:700}.tag.rt-manager{background:var(--soft);border-color:var(--acc);color:var(--accT);font-weight:700}
 .rolepick{display:grid;gap:8px;margin-top:14px}.rolepick button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 14px;min-height:0}.rolepick button span{font-weight:400;font-size:13px;color:var(--mute)}.rolepick button[aria-checked=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);background:var(--soft)}.rolepick button:disabled{opacity:.5}
 .perm-box{margin-top:14px}.perm-box summary{cursor:pointer;font-weight:700;font-size:17px}
+.pincell{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pincell .wa{min-height:34px;padding:2px 10px;font-size:13px}.wa:disabled{opacity:.4;cursor:not-allowed}
 .pin{letter-spacing:.5em;font-size:20px;text-align:center}.pinv{font-size:18px;letter-spacing:.2em}.pinrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}.pinrow button{min-height:38px;padding:4px 12px;font-size:14px}
 .ask{border:1.5px solid var(--acc);background:var(--soft);border-radius:14px;padding:14px 16px;margin-top:16px}.ask .acts{margin-top:12px}.ask.done{border-style:dashed}.cfig small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 .cfig div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field)}.cfig span{display:block;font-size:13px;color:var(--mute)}.cfig b{font-size:18px}.cfig .w{background:var(--soft);border-color:var(--acc)}
@@ -163,7 +164,7 @@ a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 <section id="login" class="wrap">
   <form id="f-login" class="card login" novalidate>
     <h2>تسجيل الدخول</h2>
-    <p class="hint">العضو يدخل برقم جواله ورقمه السري. وأول مرة يدخل برمز التفعيل اللي يعطيه له مدير الصندوق، ويختار رقمه السري بنفسه. مدير الصندوق والمبرمج يدخلون بالجوال أو الإيميل، ثم كلمة السر.</p>
+    <p class="hint">العضو يدخل برقم جواله ورقمه السري. وأول مرة يدخل برمز الدخول اللي يعطيه له مدير الصندوق، ويختار رقمه السري بنفسه. مدير الصندوق والمبرمج يدخلون بالجوال أو الإيميل، ثم كلمة السر.</p>
     <label for="l-id">رقم الجوال أو الإيميل</label>
     <input id="l-id" class="ltr" dir="ltr" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="05xxxxxxxx">
     <div id="l-pw-box" hidden>
@@ -173,12 +174,12 @@ a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
       <button type="button" id="l-forgot" class="linkb">نسيت كلمة السر؟</button>
     </div>
     <div id="l-pin-box" hidden>
-      <label for="l-pin">الرقم السري <span class="opt">أو رمز التفعيل أول مرة</span></label>
+      <label for="l-pin">الرقم السري <span class="opt">أو رمز الدخول أول مرة</span></label>
       <input id="l-pin" class="ltr pin" dir="ltr" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" placeholder="••••">
-      <p class="mute small" style="margin-top:6px">نسيت رقمك السري؟ كلّم مدير الصندوق يعطيك رمز تفعيل جديد.</p>
+      <p class="mute small" style="margin-top:6px">نسيت رقمك السري؟ كلّم مدير الصندوق يعطيك رمز دخول جديد.</p>
     </div>
     <div id="l-new-box" hidden>
-      <p class="plan" style="margin-top:14px">أهلًا! هذا أول دخول لك. اختر رقم سري من 4 أرقام تحفظه، وتدخل فيه كل مرة. ورمز التفعيل ما يشتغل بعدها.</p>
+      <p class="plan" style="margin-top:14px">أهلًا! هذا أول دخول لك. اختر رقم سري من 4 أرقام تحفظه، وتدخل فيه كل مرة. ورمز الدخول ما يشتغل بعدها.</p>
       <label for="l-new1">رقمك السري الجديد</label>
       <input id="l-new1" class="ltr pin" dir="ltr" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••">
       <label for="l-new2">أعد كتابته</label>
@@ -385,7 +386,7 @@ main>section{padding-block:26px 48px}
       <thead><tr><th></th><th>المبرمج التقني</th><th>مدير الصندوق</th><th>العضو</th></tr></thead>
       <tbody>
         <tr><th>الدخول</th><td>الإيميل أو الجوال + كلمة السر اللي يختارها بنفسه</td><td>الجوال أو الإيميل + كلمة السر اللي يختارها بنفسه</td><td>رقم الجوال + رقمه السري اللي يختاره بنفسه</td></tr>
-        <tr><th>نسيت كلمة السر</th><td>رمز على الإيميل</td><td>رمز على الإيميل</td><td>المدير يعطيه رمز تفعيل، ويختار رقم جديد</td></tr>
+        <tr><th>نسيت كلمة السر</th><td>رمز على الإيميل</td><td>رمز على الإيميل</td><td>المدير يعطيه رمز دخول، ويختار رقم جديد</td></tr>
         <tr><th>الأرقام اللي فوق</th><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><th>جدول الدفعات</th><td>كل الأعضاء + تعديل</td><td>كل الأعضاء + تعديل</td><td>صفه هو بس، عرض</td></tr>
         <tr><th>الأعضاء وأرقام جوالاتهم</th><td>عرض + إضافة + تعديل</td><td>عرض + إضافة + تعديل</td><td>✗</td></tr>
@@ -710,40 +711,56 @@ function renderMem(){
   const t=$('mem-t'),L=mems();$('mem-n').textContent=L.length?'('+Y(L.length)+')':'';
   const act=L.filter(m=>!m.end||m.end>=CUR),noPh=act.filter(m=>!m.phone).length,noPin=pinOn()?act.filter(m=>m.phone&&!m.hasPin).length:0,mp=$('mem-ph');mp.hidden=!(noPh||noPin)||!S.seen.mem;
   mp.innerHTML=[noPh?(noPh===1?'عضو واحد بدون رقم جوال، وما يقدر يدخل الموقع إلا بعد ما تضيف رقمه من «تعديل».':`${Y(noPh)} من الأعضاء بدون رقم جوال، وما يقدرون يدخلون الموقع إلا بعد ما تضيف أرقامهم من «تعديل».`):'',
-    noPin?`${noPin===1?'عضو واحد ما عنده رمز تفعيل':`${Y(noPin)} من الأعضاء ما عندهم رموز تفعيل`}، وما يقدرون يدخلون إلا فيه. <button type="button" class="pri" id="pin-bulk" style="margin-inline-start:6px">توليد رموز تفعيل لهم</button>`:''].filter(Boolean).join('<br>');
+    noPin?`${noPin===1?'عضو واحد ما وصله رمز دخول':`${Y(noPin)} من الأعضاء ما وصلهم رمز دخول`}، وما يقدرون يدخلون إلا فيه. اضغط «إرسال رمز» جنب كل واحد يفتح لك الواتساب برسالة جاهزة، أو <button type="button" id="pin-bulk" style="margin-inline-start:2px">ولّد رموز للكل ونسخها</button>`:''].filter(Boolean).join('<br>');
   if(!L.length){t.innerHTML=`<tbody><tr><td class="mute">${S.seen.mem?'لا يوجد أعضاء بعد. اضغط «إضافة عضو».':'جارٍ التحميل…'}</td></tr></tbody>`;return}
   t.innerHTML=`<thead><tr><th>الاسم</th><th>الجوال</th>${pinOn()?'<th>الرقم السري</th>':''}<th>الشهري</th><th>من</th><th>الحالة</th><th>مجموع ما دفع</th><th>متأخر عليه</th><th class="edit"></th></tr></thead><tbody>${L.map(m=>{const s=stats(m);
-    return`<tr><td class="n">${esc(m.name)}${m.note?`<div class="mute" style="font-weight:400;font-size:13px">${esc(m.note)}</div>`:''}</td><td>${m.phone?`<span dir="ltr">${esc(m.phone)}</span>`:'<span class="tag warn">بدون رقم</span>'}</td>${pinOn()?`<td>${pinTag(m)}</td>`:''}<td>${R(m.amount)}</td><td>${ymL(m.start||CUR)}</td><td><span class="tag">${m.end?(m.end<CUR?'توقف بعد '+ymL(m.end):'حتى '+ymL(m.end)):'مستمر'}</span></td><td>${R(s.paid)}</td><td>${s.owed?`<span class="hot">${R(s.owed)}</span>${lateBtn(m,s.late)}`:'—'}</td><td class="edit"><button data-e="${esc(m.id)}">تعديل</button></td></tr>`}).join('')}</tbody>`;
+    return`<tr><td class="n">${esc(m.name)}${m.note?`<div class="mute" style="font-weight:400;font-size:13px">${esc(m.note)}</div>`:''}</td><td>${m.phone?`<span dir="ltr">${esc(m.phone)}</span>`:'<span class="tag warn">بدون رقم</span>'}</td>${pinOn()?`<td><div class="pincell">${pinTag(m)}<button type="button" class="wa" data-wc="${esc(m.id)}"${m.phone?'':' disabled title="أضف رقم جواله أول من «تعديل»"'}>${WAI}${m.hasPin?'رمز جديد':'إرسال رمز'}</button></div></td>`:''}<td>${R(m.amount)}</td><td>${ymL(m.start||CUR)}</td><td><span class="tag">${m.end?(m.end<CUR?'توقف بعد '+ymL(m.end):'حتى '+ymL(m.end)):'مستمر'}</span></td><td>${R(s.paid)}</td><td>${s.owed?`<span class="hot">${R(s.owed)}</span>${lateBtn(m,s.late)}`:'—'}</td><td class="edit"><button data-e="${esc(m.id)}">تعديل</button></td></tr>`}).join('')}</tbody>`;
 }
 $('mem-t').addEventListener('click',e=>{const l=e.target.closest('[data-late]');if(l){const lm=S.mem.get(l.dataset.late);if(lm)lateDlg(lm);return}const b=e.target.closest('[data-e]');const m=b&&S.mem.get(b.dataset.e);if(m)memDlg(m)});
 $('add-mem').addEventListener('click',()=>addMemDlg());
 $('mem-ph').addEventListener('click',e=>{if(e.target.closest('#pin-bulk'))pinBulkDlg()});
+$('mem-t').addEventListener('click',e=>{const b=e.target.closest('[data-wc]');if(!b)return;e.stopPropagation();const m=S.mem.get(b.dataset.wc);if(m)sendCode(m)});
+function codeMsg(m,code){return['السلام عليكم ورحمة الله وبركاته',`أهلًا ${m.name} 🌹`,'',`هذا رابط موقع ${S.set.name||'الصندوق'}، تقدر تشوف فيه دفعاتك وحسابك:`,BASE,'',
+  'طريقة الدخول:',`1️⃣ اكتب رقم جوالك: ${m.phone}`,`2️⃣ اكتب رمز الدخول: ${code}`,'3️⃣ بعدها يطلب منك الموقع تختار رقم سري خاص فيك من 4 أرقام، احفظه وادخل فيه كل مرة.','',
+  '⚠️ رمز الدخول يشتغل مرة وحدة بس. وإذا نسيت رقمك السري بعدين، كلّمني وأرسل لك رمز جديد.','',waSig()].join('\n')}
+/** يولّد رمز دخول لمرة وحدة، يحفظه، ويفتح الواتساب برسالة فيها الرابط والتعليمات. */
+async function sendCode(m){
+  if(!m.phone){toast('أضف رقم جواله أول من «تعديل»');return}
+  if(m.hasPin&&!m.pinTemp&&!confirm(`${m.name} عنده رقم سري اختاره بنفسه. إذا أرسلت له رمز جديد، ينلغي رقمه القديم ويختار رقم جديد. تكمل؟`))return;
+  let w=null;try{w=window.open('about:blank','_blank');if(w)w.opener=null}catch{}
+  const code=newPin();
+  if(!await savePins([{id:m.id,pin:code}])){try{w?.close()}catch{}return}
+  const url=waLink(m.phone,codeMsg(m,code));
+  if(w&&!w.closed){try{w.location.href=url;toast(`انفتح الواتساب برسالة لـ${m.name} فيها رمز الدخول`);return}catch{}}
+  openDlg(`<h3>رمز الدخول لـ${esc(m.name)} جاهز ✅</h3><p class="mute" style="margin:6px 0 0">اضغط الزر يفتح لك الواتساب برسالة فيها رابط الموقع ورمز الدخول والتعليمات.</p>
+  <div class="acts"><a class="wa big" href="${esc(url)}" target="_blank" rel="noopener">${WAI}افتح الواتساب</a><button data-a="close">تم</button></div>`,()=>{});
+}
 const pinOn=()=>(S.apiV||0)>=10;
-const pinTag=m=>!m.hasPin?'<span class="tag warn">ما له رقم</span>':m.pinTemp?'<span class="tag">عنده رمز تفعيل، ما دخل للحين</span>':'<span class="tag">اختار رقمه ✓</span>';
+const pinTag=m=>!m.hasPin?'<span class="tag warn">ما له رقم</span>':m.pinTemp?'<span class="tag">وصله رمز، ما دخل للحين</span>':'<span class="tag">اختار رقمه ✓</span>';
 const BADPIN=new Set(['0000','1111','2222','3333','4444','5555','6666','7777','8888','9999','1234','4321','1212','0123','9876','2580']);
 const newPin=()=>{const a=new Uint32Array(1);let p;do{crypto.getRandomValues(a);p=String(a[0]%10000).padStart(4,'0')}while(BADPIN.has(p));return p};
 async function savePins(list){return write(async()=>{await api({op:'write',ops:[{op:'pin',list}]});for(const x of list){const m=S.mem.get(x.id);if(m)S.mem.set(x.id,{...m,hasPin:true,pinTemp:true})}later()})}
 function pinShow(rows,back){
-  const txt=rows.length===1?`رمز التفعيل لدخول موقع ${S.set.name||'الصندوق'}: ${rows[0].pin}\nالرابط: ${BASE}\nادخل بجوالك وهذا الرمز، وبعدها اختر رقمك السري بنفسك.`:rows.map(r=>`${r.name}${r.phone?' ('+r.phone+')':''}: ${r.pin}`).join('\n');
-  openDlg(`<h3>${rows.length===1?'رمز التفعيل':'رموز التفعيل'} ✅</h3>
+  const txt=rows.length===1?`رمز الدخول لموقع ${S.set.name||'الصندوق'}: ${rows[0].pin}\nالرابط: ${BASE}\nادخل بجوالك وهذا الرمز، وبعدها اختر رقمك السري بنفسك.`:rows.map(r=>`${r.name}${r.phone?' ('+r.phone+')':''}: ${r.pin}`).join('\n');
+  openDlg(`<h3>${rows.length===1?'رمز الدخول':'رموز الدخول'} ✅</h3>
   <p class="plan warn">انسخها الحين وأعطِ كل عضو رمزه. أول ما يدخل فيه، يختار رقمه السري بنفسه والرمز ما يشتغل بعدها. الرموز تنحفظ مشفّرة، فما تقدر تشوفها مرة ثانية، لكن تقدر تعطي أي عضو رمز جديد متى ما احتجت.</p>
-  <div class="scroll"><table class="list"><thead><tr><th>العضو</th><th>الجوال</th><th>رمز التفعيل</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="n">${esc(r.name)}</td><td dir="ltr">${esc(r.phone||'—')}</td><td class="n pinv" dir="ltr">${r.pin}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll"><table class="list"><thead><tr><th>العضو</th><th>الجوال</th><th>رمز الدخول</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="n">${esc(r.name)}</td><td dir="ltr">${esc(r.phone||'—')}</td><td class="n pinv" dir="ltr">${r.pin}</td></tr>`).join('')}</tbody></table></div>
   <div class="acts"><button class="pri" data-a="copy">نسخ ${rows.length===1?'الرسالة':'القائمة'}</button><button data-a="${back?'back':'close'}">${back?'رجوع':'تم'}</button></div>`,async a=>{
     if(a==='back'){back();return false}
     if(a==='copy'){try{await navigator.clipboard.writeText(txt);toast('نُسخ')}catch{prompt('انسخ:',txt)}return false}
   });
 }
 function pinBulkDlg(){
-  const L=mems().filter(m=>(!m.end||m.end>=CUR)&&m.phone&&!m.hasPin);if(!L.length){toast('كل الأعضاء عندهم أرقام سرية أو رموز تفعيل');return}
-  openDlg(`<h3>توليد رموز تفعيل</h3><p class="mute" style="margin:6px 0 0">بنعطي ${L.length===1?'عضو واحد':`${Y(L.length)} أعضاء`} رموز تفعيل من 4 أرقام، وتطلع لك القائمة تنسخها وتعطيهم. كل عضو يدخل برمزه مرة وحدة، ويختار رقمه السري بنفسه.</p>
+  const L=mems().filter(m=>(!m.end||m.end>=CUR)&&m.phone&&!m.hasPin);if(!L.length){toast('كل الأعضاء عندهم أرقام سرية أو رموز دخول');return}
+  openDlg(`<h3>توليد رموز دخول</h3><p class="mute" style="margin:6px 0 0">بنعطي ${L.length===1?'عضو واحد':`${Y(L.length)} أعضاء`} رموز دخول من 4 أرقام، وتطلع لك القائمة تنسخها وتعطيهم. كل عضو يدخل برمزه مرة وحدة، ويختار رقمه السري بنفسه.</p>
   <ul style="margin:10px 0 0;padding-inline-start:20px">${L.map(m=>`<li>${esc(m.name)}</li>`).join('')}</ul>
   <div class="acts"><button class="pri" data-a="go">توليد وحفظ</button><button data-a="close">إلغاء</button></div>`,async a=>{
     if(a!=='go')return;const rows=L.map(m=>({id:m.id,name:m.name,phone:m.phone,pin:newPin()}));
     if(!await savePins(rows.map(r=>({id:r.id,pin:r.pin}))))return false;pinShow(rows);return false});
 }
 function pinSetDlg(m){
-  openDlg(`<h3>رمز تفعيل لـ${esc(m.name)}</h3><p class="mute" style="margin:6px 0 0">${m.hasPin?'الرمز الجديد يلغي رقمه السري القديم ويطلّعه من أي جهاز داخل فيه.':'ما عنده رقم سري للحين، وما يقدر يدخل الموقع إلا برمز تفعيل.'} يدخل بالرمز مرة وحدة، ويختار رقمه السري بنفسه.</p>
-  <label for="d-pin">رمز التفعيل (4 أرقام)</label><div class="filebox"><input id="d-pin" class="ltr pin" dir="ltr" inputmode="numeric" maxlength="4" value="${newPin()}" style="max-width:140px"><button type="button" id="d-regen">رقم ثاني</button></div>
+  openDlg(`<h3>رمز دخول لـ${esc(m.name)}</h3><p class="mute" style="margin:6px 0 0">${m.hasPin?'الرمز الجديد يلغي رقمه السري القديم ويطلّعه من أي جهاز داخل فيه.':'ما عنده رقم سري للحين، وما يقدر يدخل الموقع إلا برمز دخول.'} يدخل بالرمز مرة وحدة، ويختار رقمه السري بنفسه.</p>
+  <label for="d-pin">رمز الدخول (4 أرقام)</label><div class="filebox"><input id="d-pin" class="ltr pin" dir="ltr" inputmode="numeric" maxlength="4" value="${newPin()}" style="max-width:140px"><button type="button" id="d-regen">رقم ثاني</button></div>
   <div class="acts"><button class="pri" data-a="save">حفظ الرمز</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){memDlg(m);return false}
     if(a!=='save')return;const pin=pinVal('d-pin');if(pin.length!==4){toast('الرمز لازم يكون 4 أرقام');return false}
@@ -774,7 +791,7 @@ function memDlg(m){
   <p class="mute" style="margin:0">دفع إلى الحين ${R(s.paid)}${s.owed?`، <span class="hot">ومتأخر عليه ${R(s.owed)} (${mCount(s.late)})</span>`:'، وما عليه متأخرات'}</p>
   <label for="d-name">الاسم</label><input id="d-name" maxlength="80" value="${esc(m.name)}">
   ${phField(m.phone,'للدخول للموقع')}
-  ${pinOn()?`<div class="pinrow"><span>الرقم السري: ${pinTag(m)}</span><button type="button" data-a="pin">${m.hasPin?'رمز تفعيل جديد':'إعطاء رمز تفعيل'}</button></div>`:''}
+  ${pinOn()?`<div class="pinrow"><span>الرقم السري: ${pinTag(m)}</span><span class="racts">${m.phone?`<button type="button" class="wa" data-a="wa">${WAI}${m.hasPin?'رمز جديد بالواتساب':'إرسال رمز بالواتساب'}</button>`:''}<button type="button" data-a="pin">نسخ رمز بدون واتساب</button></span></div>`:''}
   <label for="d-amt">المبلغ الشهري</label><input id="d-amt" inputmode="decimal" value="${esc(m.amount)}">
   <p class="mute" style="font-size:13px;margin:4px 0 0">تغيير المبلغ لا يغيّر الدفعات المسجّلة سابقًا.</p>
   <label for="d-sm">بداية الاشتراك</label><div class="two">${mSel('d-sm',sm)}${ySel('d-sy',sy,'سنة البداية')}</div>
@@ -784,6 +801,7 @@ function memDlg(m){
   <div class="acts"><button class="pri" data-a="save">حفظ</button>${has?'':'<button class="danger" data-a="del">حذف العضو</button>'}<button data-a="close">إلغاء</button></div>
   ${has?'<p class="mute" style="font-size:13px;margin:12px 0 0">لا يمكن حذف عضو له دفعات مسجّلة، لكن يمكنك إيقاف اشتراكه.</p>':''}`,async a=>{
     if(a==='pin'){pinSetDlg(m);return false}
+    if(a==='wa'){closeDlg();sendCode(m);return false}
     const ref=db.doc('members/'+m.id),old={...m};delete old.id;delete old.hasPin;
     if(a==='save'){const name=$('d-name').value.trim(),amt=num($('d-amt').value),pv=$('d-ph').value;
       if(!name){toast('اكتب الاسم');return false}if(!(amt>0)){toast('اكتب المبلغ الشهري');return false}if(!phCheck(pv,m.id))return false;
@@ -1542,7 +1560,7 @@ function roleDlg(p){
     if(a!=='save')return;
     if(r===p.role){toast('ما غيّرت الرتبة');return false}
     if(r==='member'){if(!await write(()=>db.doc('users/'+p.u.id).delete()))return false;const m=S.mem.get(p.m.id);
-      if(pinOn()&&m&&!m.hasPin){toast(`رجع ${p.name} عضو. أعطه رمز تفعيل عشان يقدر يدخل`);pinSetDlg(m);return false}
+      if(pinOn()&&m&&!m.hasPin){toast(`رجع ${p.name} عضو. أعطه رمز دخول عشان يقدر يدخل`);pinSetDlg(m);return false}
       toast(`رجع ${p.name} عضو، ويدخل بجواله ورقمه السري`);return true}
     if(isStaff){const doc={...p.u,role:r,member:p.m?.id||p.u.member||''};if(await write(()=>db.doc('users/'+p.u.id).set(doc))){toast(`صار ${p.name} ${ROLE[r]}`);return true}return false}
     const pv=$('d-ph').value,mail=$('d-mail').value.trim();
@@ -1654,12 +1672,12 @@ $('f-login').addEventListener('submit',async e=>{
     if(e.code==='need_password'){needPw=true;$('l-pw-box').hidden=false;$('l-hi').textContent=`أهلًا ${e.data?.name||''}، اكتب كلمة السر.`;$('l-pw').focus()}
     else if(e.code==='need_pin'){needPin=true;$('l-pin-box').hidden=false;$('l-pin').focus()}
     else if(e.code==='choose_pin'){needNew=true;$('l-pin-box').hidden=true;$('l-new-box').hidden=false;$('l-new1').focus()}
-    else if(e.code==='same_pin'){$('l-new1').value='';$('l-new2').value='';$('l-new1').focus();msg.textContent='اختر رقم غير رمز التفعيل اللي عطاك المدير'}
+    else if(e.code==='same_pin'){$('l-new1').value='';$('l-new2').value='';$('l-new1').focus();msg.textContent='اختر رقم غير رمز الدخول اللي عطاك المدير'}
     else if(e.code==='bad_pin_format'){msg.textContent='الرقم السري لازم يكون 4 أرقام'}
     else if(e.code==='first_login'){forgotDlg(id,{first:true,name:e.data?.name||''})}
     else if(e.code==='bad_pin'){$('l-pin').value='';$('l-pin').focus();msg.textContent=`الرقم السري أو رقم الجوال غير صحيح.${e.data?.left>0?` باقي لك ${e.data.left===1?'محاولة وحدة':e.data.left===2?'محاولتين':Y(e.data.left)+' محاولات'}.`:''}`}
-    else if(e.code==='locked'){$('l-pin').value='';msg.textContent=`حاولت كثير، فوقفنا الدخول على هذا الرقم ${Y(e.data?.minutes||15)} دقيقة. جرّب بعدين، أو كلّم مدير الصندوق يعطيك رمز تفعيل جديد.`}
-    else if(e.code==='no_pin'){msg.textContent='ما عندك رقم سري للحين. كلّم مدير الصندوق يعطيك رمز تفعيل، وتختار رقمك بنفسك.'}
+    else if(e.code==='locked'){$('l-pin').value='';msg.textContent=`حاولت كثير، فوقفنا الدخول على هذا الرقم ${Y(e.data?.minutes||15)} دقيقة. جرّب بعدين، أو كلّم مدير الصندوق يعطيك رمز دخول جديد.`}
+    else if(e.code==='no_pin'){msg.textContent='ما عندك رقم سري للحين. كلّم مدير الصندوق يعطيك رمز دخول، وتختار رقمك بنفسك.'}
     else msg.textContent=e.code==='bad_password'?(S.oldApi?OLD:'كلمة السر غير صحيحة'):e.code==='not_found'?(id.includes('@')?'ما لقينا حساب بهذا الإيميل.':'ما لقينا هذا الرقم. تأكد منه، أو كلّم مدير الصندوق يسجّله لك.'):e.code==='unavailable'?'تعذّر الاتصال، تأكد من الإنترنت وحاول مرة ثانية':'صار خطأ، حاول مرة ثانية';
   }finally{go.disabled=false;go.textContent='دخول'}
 });

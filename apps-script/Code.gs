@@ -12,7 +12,7 @@
  *   - العضو (member): يدخل برقم جواله المسجّل في ورقة الأعضاء، ويشوف حسابه فقط.
  */
 
-const VERSION = 11;
+const VERSION = 12;
 const STAFF_DAYS = 30, MEMBER_DAYS = 365, CODE_MINUTES = 15;
 
 const TABLES = {
@@ -28,8 +28,8 @@ const TABLES = {
   },
   moves: {
     sheet: 'الحركات',
-    cols: ['id', 'kind', 'amount', 'date', 'desc', 'group', 'reason', 'member', 'from', 'created'],
-    head: ['المعرّف', 'النوع', 'المبلغ', 'التاريخ', 'البيان', 'المجموعة', 'السبب', 'معرّف العضو', 'من', 'وقت التسجيل']
+    cols: ['id', 'kind', 'amount', 'date', 'desc', 'group', 'reason', 'member', 'from', 'created', 'event'],
+    head: ['المعرّف', 'النوع', 'المبلغ', 'التاريخ', 'البيان', 'المجموعة', 'السبب', 'معرّف العضو', 'من', 'وقت التسجيل', 'المناسبة']
   },
   custody: {
     sheet: 'العهد',
@@ -78,8 +78,8 @@ const PAGE = { members: 'الأعضاء', payments: 'جدول الدفعات', c
 const FIELD = {
   members: { name: 'الاسم', phone: 'الجوال', amount: 'المبلغ الشهري', start: 'بداية الاشتراك', end: 'نهاية الاشتراك', note: 'ملاحظة' },
   payments: { member: 'العضو', month: 'الشهر', amount: 'المبلغ المدفوع', due: 'المطلوب', note: 'ملاحظة' },
-  moves: { kind: 'النوع', amount: 'المبلغ', date: 'التاريخ', desc: 'البيان', group: 'المجموعة', reason: 'السبب', member: 'العضو', from: 'من' },
-  custody: { name: 'الاسم', phone: 'الجوال', member: 'العضو', amount: 'المبلغ', purpose: 'الغرض', date: 'تاريخ الاستلام', status: 'الحالة', spent: 'المصروف', returned: 'المُعاد', closed: 'تاريخ التسوية', handed: 'تاريخ التسليم', handNote: 'ملاحظة التسليم' },
+  moves: { kind: 'النوع', amount: 'المبلغ', date: 'التاريخ', desc: 'البيان', event: 'المناسبة', group: 'المجموعة', reason: 'السبب', member: 'العضو', from: 'من' },
+  custody: { name: 'الاسم', phone: 'الجوال', member: 'العضو', amount: 'المبلغ', purpose: 'المناسبة', date: 'تاريخ الاستلام', status: 'الحالة', spent: 'المصروف', returned: 'المُعاد', closed: 'تاريخ التسوية', handed: 'تاريخ التسليم', handNote: 'ملاحظة التسليم' },
   cusItems: { amount: 'المبلغ', desc: 'البيان', date: 'التاريخ', status: 'الحالة', group: 'المجموعة', reason: 'السبب', note: 'ملاحظة', file: 'الفاتورة' },
   cusAdds: { amount: 'المبلغ', note: 'ملاحظة', status: 'الحالة' },
   users: { name: 'الاسم', role: 'الرتبة', phone: 'الجوال', email: 'الإيميل', member: 'العضو المرتبط' }
@@ -402,7 +402,7 @@ function data_(who) {
       mem: mem.filter(function (m) { return m.id === who.id; }).map(pubMem_),
       pay: pay.filter(function (p) { return p.member === who.id; }),
       mov: mov.filter(function (v) { return v.kind === 'out'; }).map(function (v) {
-        return { id: v.id, kind: 'out', amount: v.amount, date: v.date, desc: v.desc, group: v.group, reason: v.reason, created: v.created };
+        return { id: v.id, kind: 'out', amount: v.amount, date: v.date, desc: v.desc, group: v.group, reason: v.reason, created: v.created, event: v.event || '' };
       }),
       agg: agg_(set, mem, pay, mov)
     };

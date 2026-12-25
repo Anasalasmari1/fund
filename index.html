@@ -107,6 +107,10 @@ body.cusmode #figs,body.cusmode #nav,body.cusmode #abar,body.cusmode #login,body
 .rolepick{display:grid;gap:8px;margin-top:14px}.rolepick button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 14px;min-height:0}.rolepick button span{font-weight:400;font-size:13px;color:var(--mute)}.rolepick button[aria-checked=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);background:var(--soft)}.rolepick button:disabled{opacity:.5}
 .perm-box{margin-top:14px}.perm-box summary{cursor:pointer;font-weight:700;font-size:17px}
 button svg{width:18px;height:18px;flex:none;vertical-align:-3px}.acts .pri svg{margin-inline-end:6px}
+.evb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:transparent;padding:0;min-height:0;text-align:start;font:inherit;color:inherit;cursor:pointer}.evb b{font-size:16px}.evb .tag{margin-top:2px}.evb small{color:var(--mute);font-size:13px}.evb:hover b{color:var(--accT)}
+.evrow td{background:color-mix(in srgb,var(--soft) 45%,transparent)}
+.evlink{border:0;background:transparent;padding:0;min-height:0;font:inherit;color:var(--accT);text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:start}
+.evc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.evh{display:flex;align-items:center;justify-content:space-between;gap:10px}.evh small{display:block;color:var(--mute);font-size:13px;font-weight:400;margin-top:2px}.evh button{min-height:36px;padding:2px 12px;font-size:13px}.evc .citems{margin-top:6px}
 .pick{position:relative}.sug{margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px #0007;max-height:270px;overflow:auto;padding:4px}
 .sug button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:8px;min-height:44px;padding:6px 12px;background:transparent;text-align:start;font-weight:600}
 .sug button[aria-selected=true],.sug button:hover{background:var(--soft)}.sug small{color:var(--mute);font-weight:400;font-size:13px}.sug .out{color:var(--accT);border-top:1px solid var(--line);border-radius:0 0 8px 8px}
@@ -905,9 +909,10 @@ function renderWho(q){
   return ms.map(m=>m.id);
 }
 $('in-who').addEventListener('click',e=>{const l=e.target.closest('[data-late]');const m=l&&S.mem.get(l.dataset.late);if(m)lateDlg(m)});
+function movEv(v){if(v.event)return v.event;if(!STAFF())return'';for(const i of S.items.values())if(i.move===v.id){const c=S.cus.get(i.custody);return c?.purpose||''}return''}
 function listRows(kind){
   const rows=[];
-  for(const v of S.mov.values())if((v.kind==='in')===(kind==='in'))rows.push({d:v.date||'',at:v.created||0,a:+v.amount||0,t:kind==='in'?movText(v):(v.desc||''),g:kind==='in'?'':grpText(v),grp:v.group||'',typ:'oth',id:'v:'+v.id,mid:v.member});
+  for(const v of S.mov.values())if((v.kind==='in')===(kind==='in'))rows.push({d:v.date||'',at:v.created||0,a:+v.amount||0,t:kind==='in'?movText(v):(v.desc||''),g:kind==='in'?'':grpText(v),grp:v.group||'',typ:'oth',id:'v:'+v.id,mid:v.member,ev:kind==='in'?'':movEv(v)});
   if(kind==='in')for(const p of S.pay.values()){const m=S.mem.get(p.member);rows.push({d:payDay(p),at:p.at||0,a:+p.amount||0,t:`دفعة ${m?m.name:'عضو محذوف'} شهر ${ymL(p.month)}`,typ:'sub',id:'p:'+p.id,mid:p.member})}
   return rows;
 }
@@ -917,21 +922,23 @@ function renderList(kind){
   const ids=kind==='in'?new Set(renderWho(q)):null;
   const ys=new Set([cy,S.year]);for(const r of R0)if(r.d>'1')ys.add(+r.d.slice(0,4));
   $(pre+'-years').innerHTML=[...ys].sort((a,b)=>b-a).map(y=>`<button type="button" data-ly="${y}" aria-pressed="${!all&&S.year===y}">${Y(y)}</button>`).join('')+`<button type="button" data-ly="all" aria-pressed="${all}">الكل</button>`;
-  const V=R0.filter(r=>all||r.d.startsWith(S.year+'-')).filter(r=>!q||(ids&&ids.has(r.mid))||norm(r.t+' '+r.g).includes(q)).sort((a,b)=>b.d.localeCompare(a.d)||b.at-a.at);
-  let tot=0;const gs={};for(const r of V){tot+=r.a;const k=kind==='in'?r.typ:(r.grp||'—');gs[k]=(gs[k]||0)+r.a}
+  let V=R0.filter(r=>all||r.d.startsWith(S.year+'-')).filter(r=>!q||(ids&&ids.has(r.mid))||norm(r.t+' '+r.g+' '+(r.ev||'')).includes(q)).sort((a,b)=>b.d.localeCompare(a.d)||b.at-a.at);
+  let tot=0;const gs={};for(const r of V){tot+=r.a;const k=kind==='in'?r.typ:(r.ev?'ev':(r.grp||'—'));gs[k]=(gs[k]||0)+r.a}
+  if(kind==='out'){const E=new Map(),out=[];for(const r of V){if(!r.ev){out.push(r);continue}const k=evK(r.ev);let e=E.get(k);if(!e){e={d:r.d,at:r.at,a:0,t:r.ev,evk:k,n:0};E.set(k,e);out.push(e)}e.a+=r.a;e.n++;if(r.d>e.d)e.d=r.d}V=out}
   $(pre+'-sums').innerHTML=V.length?`<span>${kind==='in'?'مجموع الإيرادات':'مجموع المصروفات'}: <b>${R(tot)}</b></span>`+
     (kind==='in'?[['sub','اشتراكات الأعضاء'],['oth','إيرادات أخرى']].filter(([k])=>gs[k]).map(([k,l])=>`<span>${l}: <b>${R(gs[k])}</b></span>`).join('')
-      :[...GROUPS,OTHER,'—'].filter(g=>gs[g]).map(g=>`<span>${g==='—'?'بدون مجموعة':esc(g)}: <b>${R(gs[g])}</b></span>`).join('')):'';
+      :[...GROUPS,OTHER,'ev','—'].filter(g=>gs[g]).map(g=>`<span>${g==='—'?'بدون مجموعة':g==='ev'?'المناسبات':esc(g)}: <b>${R(gs[g])}</b></span>`).join('')):'';
   const yl=Y(S.year);
   if(!V.length){t.innerHTML=`<tbody><tr><td class="mute">${!S.seen.mov?'جارٍ التحميل…':q?'ما فيه نتائج لهذا البحث في السنة المختارة.':kind==='in'?(all?'لا توجد إيرادات.':`لا توجد إيرادات في سنة ${yl}.`):(all?'لا توجد مصروفات.':`لا توجد مصروفات في سنة ${yl}.`)}</td></tr></tbody>`;return}
   t.innerHTML=kind==='in'
     ?`<thead><tr><th>التاريخ</th><th>التفاصيل</th><th>النوع</th><th>المبلغ</th><th class="edit"></th></tr></thead><tbody>${V.map(r=>`<tr><td class="n">${dL(r.d)}</td><td>${esc(r.t)}</td><td><span class="tag">${r.typ==='sub'?'اشتراك':'إيراد آخر'}</span></td><td class="n">+ ${R(r.a)}</td><td class="edit"><button data-d="${esc(r.id)}">تعديل</button></td></tr>`).join('')}</tbody>`
-    :`<thead><tr><th>التاريخ</th><th>البيان</th><th>المجموعة</th><th>المبلغ</th><th class="edit"></th></tr></thead><tbody>${V.map(r=>`<tr><td class="n">${dL(r.d)}</td><td>${r.t?esc(r.t):'<span class="mute">بدون بيان</span>'}</td><td>${esc(r.g)}</td><td class="n hot">− ${R(r.a)}</td><td class="edit"><button data-d="${esc(r.id)}">تعديل</button></td></tr>`).join('')}</tbody>`;
+    :`<thead><tr><th>التاريخ</th><th>البيان</th><th>المجموعة</th><th>المبلغ</th><th class="edit"></th></tr></thead><tbody>${V.map(r=>r.evk?`<tr class="evrow"><td class="n">${dL(r.d)}</td><td><button type="button" class="evb" data-ev="${esc(r.evk)}"><b>${esc(r.t)}</b><span class="tag">مناسبة</span><small>${r.n===1?'مصروف واحد':Y(r.n)+' مصروفات'}، اضغط تشوف التفاصيل</small></button></td><td><span class="mute">—</span></td><td class="n hot">− ${R(r.a)}</td><td class="edit"><button class="pri" data-ev="${esc(r.evk)}">التفاصيل</button></td></tr>`
+      :`<tr><td class="n">${dL(r.d)}</td><td>${r.t?esc(r.t):'<span class="mute">بدون بيان</span>'}</td><td>${esc(r.g)}</td><td class="n hot">− ${R(r.a)}</td><td class="edit"><button data-d="${esc(r.id)}">تعديل</button></td></tr>`).join('')}</tbody>`;
 }
 for(const kind of['in','out']){const pre=kind==='in'?'in':'out';
   $(pre+'-q').addEventListener('input',()=>renderList(kind));
   $(pre+'-years').addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(!b)return;if(b.dataset.ly==='all'){S.listAll[kind]=true;renderList(kind)}else{S.year=+b.dataset.ly;S.listAll[kind]=false;render()}});
-  $(pre+'-t').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b||!STAFF())return;const k=b.dataset.d.slice(0,1),id=b.dataset.d.slice(2);
+  $(pre+'-t').addEventListener('click',e=>{const ev=e.target.closest('[data-ev]');if(ev){eventDlg(ev.dataset.ev);return}const b=e.target.closest('[data-d]');if(!b||!STAFF())return;const k=b.dataset.d.slice(0,1),id=b.dataset.d.slice(2);
     if(k==='v'){const v=S.mov.get(id);if(v)movDlg(v)}else{const p=S.pay.get(id),m=p&&S.mem.get(p.member);if(m)payDlg(m,p.month,p)}});
 }
 function movDlg(v){
@@ -961,6 +968,39 @@ function movDlg(v){
   chips();
   if(isIn)$('d-mems').onclick=e=>{const b=e.target.closest('[data-mm]');if(b){mm=mm===b.dataset.mm?'':b.dataset.mm;chips();if(mm===OM)$('d-from').focus()}};
   else $('d-grps').onclick=e=>{const b=e.target.closest('[data-grp]');if(b){gg=gg===b.dataset.grp?'':b.dataset.grp;chips();if(gg===OTHER)$('d-why').focus()}};
+}
+
+/* ---------- occasions (custody subject groups several custodies) ---------- */
+const evK=t=>arN(t);
+const evCus=k=>[...S.cus.values()].filter(c=>c.purpose&&evK(c.purpose)===k).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.created||0)-(b.created||0));
+const evMov=k=>[...S.mov.values()].filter(v=>v.kind==='out'&&evK(movEv(v))===k&&movEv(v)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const evTitle=k=>evCus(k)[0]?.purpose||movEv(evMov(k)[0]||{})||k;
+const cusSt=c=>c.status==='closed'?'مسوّاة':c.status==='handed'?'سلّمها، تنتظر التسوية':'مفتوحة';
+function evSheet(k){
+  const title=evTitle(k),C=STAFF()?evCus(k):[];let t=0,rows,head,foot,money;
+  if(C.length){head=['المسؤول','التاريخ','البيان','المبلغ','الحالة'];rows=[];
+    for(const c of C)for(const i of cItems(c.id).filter(i=>i.status==='approved').reverse()){t+=+i.amount||0;rows.push([c.name,i.date||'',i.desc||'',r2(+i.amount||0),i.move?'انخصم من الصندوق':'معتمد، ينخصم لما تقفل العهدة'])}
+    foot=['المجموع','','',r2(t),''];money=[3]}
+  else{head=['التاريخ','البيان','المبلغ'];rows=evMov(k).map(v=>{t+=+v.amount||0;return[v.date||'',v.desc||'',r2(+v.amount||0)]});foot=['المجموع','',r2(t)];money=[2]}
+  return{name:title,title:(S.set.name?S.set.name+' — ':'')+'مصروفات '+title,head,rows,foot,money};
+}
+function eventDlg(k){
+  const title=evTitle(k),C=STAFF()?evCus(k):[],M=evMov(k),ded=r2(M.reduce((t,v)=>t+(+v.amount||0),0));
+  let body;
+  if(C.length){
+    const tot=r2(C.reduce((t,c)=>t+cTot(c),0)),ap=r2(C.reduce((t,c)=>t+cSum(c.id,'approved'),0)),pe=r2(C.reduce((t,c)=>t+cSum(c.id,'pending'),0));
+    body=`<div class="cfig"><div><span>مبالغ العهد</span><b>${R(tot)}</b></div><div><span>المصروفات المعتمدة</span><b>${R(ap)}</b></div>${ded!==ap?`<div><span>انخصم من الصندوق</span><b>${R(ded)}</b></div>`:''}${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}</div>
+    ${C.map(c=>{const I=cItems(c.id).filter(i=>i.status==='approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,sp=cSum(c.id,'approved');
+      return`<div class="evc"><div class="evh"><div><b>${esc(c.name)}</b><small>عهدة ${R(cTot(c))}، صرف ${R(sp)}، ${cusSt(c)}${pn?`، ${Y(pn)} بانتظار الاعتماد`:''}</small></div><button type="button" data-a="cv:${esc(c.id)}">فتح العهدة</button></div>
+      ${I.length?`<div class="citems">${I.map(i=>`<div class="ci"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${dL(i.date)}${i.move?'':'، ينخصم لما تقفل العهدة'}</small></div></div>`).join('')}</div>`:'<p class="mute small" style="margin:8px 0 0">ما فيه مصروفات معتمدة للحين.</p>'}</div>`}).join('')}`;
+  }else body=`<div class="cfig"><div><span>مجموع المصروفات</span><b>${R(ded)}</b></div><div><span>عدد المصروفات</span><b>${Y(M.length)}</b></div></div>
+    <div class="citems">${M.map(v=>`<div class="ci"><div><b>${R(v.amount)}</b> ${esc(v.desc||'')}<small>${dL(v.date)}</small></div></div>`).join('')||'<p class="mute">ما فيه مصروفات.</p>'}</div>`;
+  openDlg(`<h3>${esc(title)}</h3><p class="mute" style="margin:4px 0 0">مناسبة${C.length?`، ${C.length===1?'فيها مسؤول واحد':`فيها ${Y(C.length)} مسؤولين`}`:''}</p>${body}
+  <div class="acts">${STAFF()?'<button class="pri" data-a="addc">+ إضافة مسؤول لهذه المناسبة</button>':''}<button data-a="xl">تصدير إكسل</button><button data-a="close">إغلاق</button></div>`,async a=>{
+    if(a==='addc'){cusDlg(null,{purpose:title});return false}
+    if(a.startsWith('cv:')){cusView(a.slice(3));return false}
+    if(a==='xl'){xlsx(`مصروفات ${title}`,[evSheet(k)]);return false}
+  });
 }
 
 /* ---------- custody ---------- */
@@ -1024,13 +1064,13 @@ function renderCus(){
   $('cus-sums').innerHTML=L.length?`<span>مع أصحاب العهد الحين: <b>${R(openCus())}</b></span>`+(ap?`<span>معتمد وينتظر إقفال العهدة: <b>${R(ap)}</b></span>`:'')+(pe?`<span class="hot">بانتظار الاعتماد: <b>${R(pe)}</b></span>`:''):'';
   const t=$('cus-t');
   if(!V.length){t.innerHTML=`<tbody><tr><td class="mute">${!S.seen.mov?'جارٍ التحميل…':all||!L.length?'ما فيه عهد. اضغط «+ عهدة جديدة» لما تعطي أحد مبلغ من الصندوق.':'ما فيه عهد مفتوحة الحين.'}</td></tr></tbody>`;return}
-  t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>الغرض</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',a=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,r=+c.returned||0;
-    return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?esc(c.purpose):'<span class="mute">—</span>'}</td><td class="n">${R(cTot(c))}${cAddSum(c.id,'asked')?`<div class="mute" style="font-weight:400;font-size:13px">+ ${N(cAddSum(c.id,'asked'))} ينتظر تأكيده</div>`:''}</td>
+  t.innerHTML=`<thead><tr><th>التاريخ</th><th>الشخص</th><th>المناسبة</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead><tbody>${V.map(c=>{const closed=c.status==='closed',a=cSum(c.id,'approved'),pn=cItems(c.id).filter(i=>i.status==='pending').length,r=+c.returned||0;
+    return`<tr><td class="n">${dL(c.date)}</td><td class="n">${esc(c.name)}${c.phone?`<div class="mute" style="font-weight:400;font-size:13px" dir="ltr">${esc(c.phone)}</div>`:''}</td><td>${c.purpose?`<button type="button" class="evlink" data-ev="${esc(evK(c.purpose))}">${esc(c.purpose)}</button>`:'<span class="mute">—</span>'}</td><td class="n">${R(cTot(c))}${cAddSum(c.id,'asked')?`<div class="mute" style="font-weight:400;font-size:13px">+ ${N(cAddSum(c.id,'asked'))} ينتظر تأكيده</div>`:''}</td>
     <td>${c.status==='handed'?`<span class="tag warn">سلّمها، تنتظر التسوية</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، والباقي معه ${N(r2(cTot(c)-a))}</div>`:closed?`<span class="tag">مسوّاة</span><div class="mute" style="font-size:13px;margin-top:4px">صرف ${N(c.spent)}${r>0?`، رجع ${N(r)}`:r<0?`، له ${N(-r)}`:''}</div>`:`<span class="tag">مفتوحة</span>${pn?` <span class="tag warn">${Y(pn)} بانتظار الاعتماد</span>`:''}<div class="mute" style="font-size:13px;margin-top:4px">معتمد ${N(a)}، ومعه ${N(r2(cTot(c)-a))}</div>`}</td>
     <td class="racts"><button class="${pn||c.status==='handed'?'pri':''}" data-cv="${esc(c.id)}">${pn||c.status==='handed'?'اعتماد':'فتح'}</button></td></tr>`}).join('')}</tbody>`;
 }
 $('cus-f').addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(b){S.cusAll=b.dataset.cf==='all';renderCus()}});
-$('cus-t').addEventListener('click',e=>{const b=e.target.closest('[data-cv]');if(b)cusView(b.dataset.cv)});
+$('cus-t').addEventListener('click',e=>{const ev=e.target.closest('[data-ev]');if(ev){eventDlg(ev.dataset.ev);return}const b=e.target.closest('[data-cv]');if(b)cusView(b.dataset.cv)});
 $('add-cus').addEventListener('click',()=>cusDlg(null));
 function waDlg(title,lead,c,msg){
   openDlg(`<h3>${title}</h3><p style="margin:8px 0 0">${lead}</p><div class="wamsg">${esc(msg)}</div>
@@ -1050,7 +1090,7 @@ function cusView(id){
   const c=S.cus.get(id);if(!c){closeDlg();return}
   const L=cItems(id),ap=cSum(id,'approved'),pe=cSum(id,'pending'),closed=c.status==='closed',link=cusLink(c),r=+c.returned||0;
   const handed=c.status==='handed',A=cAdds(id),aRecv=cAddSum(id,'received'),aAsk=cAddSum(id,'asked'),tot=cTot(c);
-  openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${c.purpose?esc(c.purpose)+'، ':''}استلمها ${dL(c.date)}${closed?`، وتسوّت ${dL(c.closed)}`:''}</p>
+  openDlg(`<h3>عهدة ${esc(c.name)}</h3><p class="mute" style="margin:0">${c.purpose?`<button type="button" class="evlink" data-a="ev">${esc(c.purpose)}</button>، `:''}استلمها ${dL(c.date)}${closed?`، وتسوّت ${dL(c.closed)}`:''}</p>
   ${handed?`<p class="plan warn">سلّم ${esc(c.name)} العهدة في ${dL(c.handed)}${c.handNote?`، وكتب: «${esc(c.handNote)}»`:''}. اعتمد أو ارفض مصروفاتها، وبعدين اضغط «اعتماد التسوية».</p>`:''}
   <div class="cfig"><div><span>مبلغ العهدة</span><b>${R(tot)}</b>${aRecv?`<small>${N(c.amount)} + ${N(aRecv)} إضافات</small>`:''}</div><div><span>المعتمد</span><b>${R(ap)}</b></div>${pe?`<div class="w"><span>بانتظار الاعتماد</span><b>${R(pe)}</b></div>`:''}${aAsk?`<div class="w"><span>إضافة تنتظر تأكيده</span><b>${R(aAsk)}</b></div>`:''}<div><span>${closed?(r<0?'المستحق له':'رجع للصندوق'):'المتبقي معه'}</span><b>${R(closed?Math.abs(r):r2(tot-ap))}</b></div></div>
   ${A.length?`<h4 class="ch">الإضافات على العهدة</h4><div class="citems">${A.map(x=>`<div class="ci ${x.status==='asked'?'pending':x.status==='refused'?'rejected':''}"><div><b>+ ${R(x.amount)}</b> ${x.note?esc(x.note):''}<small>أضيفت ${dms(x.created)}${x.status==='received'?`، واستلمها ${dms(x.answered)}`:x.status==='refused'?`، وقال إنه ما استلمها (${dms(x.answered)})`:''}</small></div><div class="racts">${x.status==='asked'?`<span class="tag warn">ينتظر تأكيد استلامه</span><button class="danger" data-a="adel:${esc(x.id)}">إلغاء</button>`:x.status==='refused'?`<span class="tag warn">قال ما استلمها</span><button data-a="aask:${esc(x.id)}">اسأله مرة ثانية</button><button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`:`<span class="tag">استلمها ✓</span>${closed?'':`<button class="danger" data-a="adel:${esc(x.id)}">حذف</button>`}`}</div></div>`).join('')}</div>`:''}
@@ -1070,6 +1110,7 @@ function cusView(id){
     if(a.startsWith('no:')){rejectDlg(id,a.slice(3));return false}
     if(a==='add'){staffItemDlg(id);return false}
     if(a==='topup'){addDlg(id);return false}
+    if(a==='ev'){eventDlg(evK(c.purpose));return false}
     if(a.startsWith('adel:')){const x=S.adds.get(a.slice(5));if(!x)return false;
       if(!confirm(x.status==='received'?`تحذف إضافة ${R(x.amount)}؟ بينقص مبلغ العهدة بقدرها.`:x.status==='asked'?`تلغي إضافة ${R(x.amount)}؟`:`تحذف إضافة ${R(x.amount)}؟`))return false;
       if(await write(async()=>{await api({op:'write',ops:[{op:'del',table:'cusAdds',id:x.id}]});S.adds.delete(x.id);later()})){toast(x.status==='asked'?'انلغت الإضافة':'انحذفت الإضافة');cusView(id)}return false}
@@ -1108,7 +1149,7 @@ async function approveItem(cid,i,g,reason){
   return write(async()=>{await api({op:'write',ops:[{op:'set',table:'cusItems',doc:it}]});S.items.set(i.id,it);later()});
 }
 /** all the custody's expenses: approved ones become fund expenses only when the custody is closed */
-function cusMoves(c){return cItems(c.id).filter(i=>i.status==='approved'&&!i.move).map(i=>({i,mv:{id:uid('v'),kind:'out',amount:+i.amount,date:i.date||TODAY,desc:`${i.desc} (عهدة ${c.name})`,group:i.group||'',reason:i.reason||'',member:null,from:'',created:Date.now()}}))}
+function cusMoves(c){return cItems(c.id).filter(i=>i.status==='approved'&&!i.move).map(i=>({i,mv:{id:uid('v'),kind:'out',amount:+i.amount,date:i.date||TODAY,desc:`${i.desc} (عهدة ${c.name})`,group:i.group||'',reason:i.reason||'',member:null,from:'',created:Date.now(),event:c.purpose||''}}))}
 async function cusDrop(c,keep){
   const L=cItems(c.id),mids=[...L.map(i=>i.move).filter(Boolean),...(c.move?[c.move]:[])],ops=mids.map(id=>({op:'del',table:'moves',id}));
   if(keep){const cu={...c,...keep,move:''},its=L.filter(i=>i.move).map(i=>({...i,move:''}));
@@ -1122,13 +1163,12 @@ function approveDlg(cid,iid,after){
   const i=S.items.get(iid),c=S.cus.get(cid);if(!i||!c)return after();
   openDlg(`<h3>اعتماد مصروف</h3><p style="margin:6px 0 0"><b>${R(i.amount)}</b>، ${esc(i.desc)}<br><span class="mute">سجّله ${esc(c.name)} بتاريخ ${dL(i.date)}</span></p>
   ${i.file?'<button class="fbtn" data-a="f" style="margin-top:8px">📎 عرض الفاتورة</button>':'<p class="mute" style="font-size:13px;margin:6px 0 0">ما فيه فاتورة مرفقة.</p>'}
-  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">المصروف المعتمد ما ينخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>
+  <p class="mute" style="font-size:13px;margin:10px 0 0">${c.purpose?`يدخل ضمن مصروفات «${esc(c.purpose)}»، و`:''}ما ينخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>
   <div class="acts"><button class="pri" data-a="ok">اعتماد</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){after();return false}
     if(a==='f'){viewFile({op:'file',id:iid},()=>approveDlg(cid,iid,after));return false}
-    const gp=get();if(!gp)return false;
-    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`اعتُمد ${R(i.amount)}، وبينخصم من الصندوق لما تقفل العهدة`);after()}return false});
-  const get=grpPicker(lastGrp);
+    if(a!=='ok')return false;
+    if(await approveItem(cid,i,'','')){toast(`اعتُمد ${R(i.amount)}، وبينخصم من الصندوق لما تقفل العهدة`);after()}return false});
 }
 async function delItem(c,i){
   const ops=[];if(i.move)ops.push({op:'del',table:'moves',id:i.move});ops.push({op:'del',table:'cusItems',id:i.id});
@@ -1150,12 +1190,11 @@ function approveAllDlg(ids,after){
   const many=new Set(L.map(i=>i.custody)).size>1;
   openDlg(`<h3>اعتماد الكل</h3><p style="margin:6px 0 0">${Y(L.length)} مصروفات بمجموع <b>${R(tot)}</b></p>
   <div class="citems" style="max-height:30vh;overflow:auto">${L.map(i=>`<div class="ci"><div><b>${R(i.amount)}</b> ${esc(i.desc)}<small>${many?esc(S.cus.get(i.custody)?.name||'')+'، ':''}${dL(i.date)}${i.file?'، 📎 فيه فاتورة':''}</small></div></div>`).join('')}</div>
-  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">كلها بتنعتمد بنفس المجموعة، وما تنخصم من رصيد الصندوق إلا لما تقفل العهدة. ولو تبي مجموعة مختلفة لمصروف معيّن، اعتمده لحاله.</p>
+  <p class="mute" style="font-size:13px;margin:10px 0 0">ما تنخصم من رصيد الصندوق إلا لما تقفل العهدة.</p>
   <div class="acts"><button class="pri" data-a="ok">اعتماد ${Y(L.length)} مصروفات</button><button data-a="back">رجوع</button></div>`,async a=>{
-    if(a==='back'){after();return false}const gp=get();if(!gp)return false;
-    const t=Date.now(),its=L.map(i=>({...i,status:'approved',group:gp.g,reason:gp.reason,decided:t}));
-    if(await write(async()=>{await api({op:'write',ops:its.map(i=>({op:'set',table:'cusItems',doc:i}))});for(const i of its)S.items.set(i.id,i);later()})){lastGrp=gp.g;toast(`اعتُمد ${Y(its.length)} مصروفات بمجموع ${R(tot)}، وتنخصم من الصندوق لما تقفل العهدة`);after()}return false});
-  const get=grpPicker(lastGrp);
+    if(a==='back'){after();return false}if(a!=='ok')return false;
+    const t=Date.now(),its=L.map(i=>({...i,status:'approved',group:'',reason:'',decided:t}));
+    if(await write(async()=>{await api({op:'write',ops:its.map(i=>({op:'set',table:'cusItems',doc:i}))});for(const i of its)S.items.set(i.id,i);later()})){toast(`اعتُمد ${Y(its.length)} مصروفات بمجموع ${R(tot)}، وتنخصم من الصندوق لما تقفل العهدة`);after()}return false});
 }
 function rejectDlg(cid,iid,after){
   after=after||(()=>cusView(cid));
@@ -1172,13 +1211,12 @@ function staffItemDlg(cid){
   <label for="d-amt">المبلغ</label><input id="d-amt" inputmode="decimal" placeholder="أدخل المبلغ">
   <label for="d-desc">البيان</label><input id="d-desc" maxlength="120" placeholder="مثل: ذبيحة، مويه، إيجار استراحة">
   <label for="d-date">التاريخ</label><input id="d-date" type="date" value="${TODAY}">
-  ${GRP_HTML}<p class="mute" style="font-size:13px;margin:10px 0 0">ينسجّل معتمد على طول، وينخصم من الصندوق لما تقفل العهدة.</p>
+  <p class="mute" style="font-size:13px;margin:10px 0 0">ينسجّل معتمد على طول، وينخصم من الصندوق لما تقفل العهدة.</p>
   <div class="acts"><button class="pri" data-a="ok">إضافة واعتماد</button><button data-a="back">رجوع</button></div>`,async a=>{
     if(a==='back'){cusView(cid);return false}
     const v=num($('d-amt').value),desc=$('d-desc').value.trim();if(!(v>0)){toast('اكتب المبلغ');return false}if(!desc){toast('اكتب البيان');return false}
-    const gp=get();if(!gp)return false;const i={id:uid('i'),custody:cid,amount:v,desc,date:$('d-date').value||TODAY,status:'pending',group:'',reason:'',move:'',note:'',created:Date.now(),decided:null};
-    if(await approveItem(cid,i,gp.g,gp.reason)){lastGrp=gp.g;toast(`انضاف ${R(v)} على العهدة`);cusView(cid)}return false});
-  const get=grpPicker(lastGrp);
+    if(a!=='ok')return false;const i={id:uid('i'),custody:cid,amount:v,desc,date:$('d-date').value||TODAY,status:'pending',group:'',reason:'',move:'',note:'',created:Date.now(),decided:null};
+    if(await approveItem(cid,i,'','')){toast(`انضاف ${R(v)} على العهدة`);cusView(cid)}return false});
 }
 function settleDlg(cid,back){
   back=back||(()=>cusView(cid));
@@ -1195,11 +1233,12 @@ function settleDlg(cid,back){
     toast(`تمت تسوية عهدة ${c.name}${ap?`، وانخصمت مصروفاتها (${R(ap)}) من رصيد الصندوق`:''}`);back();return false});
 }
 const arN=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
-function cusDlg(c){
+function cusDlg(c,pre={}){
   let who=c?(c.member&&S.mem.has(c.member)?c.member:OM):'',sel=-1,opts=[];
   const oName=c&&who===OM?c.name:'';
   openDlg(`<h3>${c?'تعديل العهدة':'عهدة جديدة'}</h3>
-  <label for="d-pur">موضوع العهدة <span class="opt req">مطلوب</span></label><input id="d-pur" maxlength="120" value="${esc(c?.purpose||'')}" placeholder="مثل: ضيافة مناسبة زواج فلان بن فلان">
+  <label for="d-pur">المناسبة (موضوع العهدة) <span class="opt req">مطلوب</span></label><div class="pick"><input id="d-pur" maxlength="120" autocomplete="off" value="${esc(c?.purpose||pre.purpose||'')}" placeholder="مثل: ضيافة مناسبة زواج فلان بن فلان"><div class="sug" id="d-psug" hidden></div></div>
+  <p class="mute small" id="d-pnote" style="margin:4px 0 0" hidden></p>
   <label for="d-find">المسؤول عن العهدة <span class="opt req">مطلوب</span></label>
   <div class="pick" id="d-pick"><input id="d-find" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="d-sug" placeholder="اكتب اسمه، ويطلع لك من الأعضاء"><div class="sug" id="d-sug" role="listbox" hidden></div></div>
   <div class="chosen" id="d-chosen" hidden></div>
@@ -1223,6 +1262,8 @@ function cusDlg(c){
     if(!doc.key)doc.key=newKey();
     let w=null;if(!c){try{w=window.open('about:blank','_blank');if(w)w.opener=null}catch{}}
     if(!await write(()=>db.doc('custody/'+id).set(doc))){try{w?.close()}catch{}return false}
+    if(c&&c.purpose!==pur){const mv=cItems(c.id).map(i=>i.move&&S.mov.get(i.move)).filter(Boolean).map(v=>({...v,event:pur}));
+      if(mv.length)await write(async()=>{await api({op:'write',ops:mv.map(v=>({op:'set',table:'moves',doc:v}))});for(const v of mv)S.mov.set(v.id,v);later()})}
     if(c){toast('حُفظت العهدة');cusView(id);return false}
     const full={...doc,id},msg=cusMsg(full);
     if(w&&!w.closed){try{w.location.href=waLink(full.phone,msg);toast(`انسجلت العهدة، وانفتح الواتساب برسالتها لـ${name}`);return true}catch{}}
@@ -1251,7 +1292,17 @@ function cusDlg(c){
   sug.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)pick(b.dataset.pk)});
   $('d-chosen').addEventListener('click',e=>{if(e.target.closest('#d-chg')){who='';$('d-ph').value='';draw();find.value='';find.focus()}});
   $('d-oname').addEventListener('input',()=>{const b=$('d-chosen').querySelector('b');if(b)b.textContent=$('d-oname').value.trim()||'شخص من خارج الصندوق'});
-  draw();if(!c)$('d-pur').focus();
+  const pur=$('d-pur'),psug=$('d-psug'),pnote=$('d-pnote');
+  const evList=()=>{const m=new Map();for(const x of [...S.cus.values()].sort((a,b)=>(a.status==='closed')-(b.status==='closed')||(b.created||0)-(a.created||0))){if(!x.purpose||(c&&x.id===c.id))continue;const k=evK(x.purpose);if(!m.has(k))m.set(k,{t:x.purpose,n:0,open:false});const e=m.get(k);e.n++;if(x.status!=='closed')e.open=true}return m};
+  const pupd=()=>{const q=evK(pur.value),E=evList(),ex=E.get(q);
+    pnote.hidden=!ex;if(ex)pnote.textContent=`بتنضاف لمناسبة موجودة فيها ${ex.n===1?'مسؤول واحد':Y(ex.n)+' مسؤولين'}، وتتجمع مصروفاتهم مع بعض.`;
+    const L=q?[...E.entries()].filter(([k])=>k.includes(q)&&k!==q).slice(0,6):[];
+    psug.innerHTML=L.map(([,e])=>`<button type="button" data-pt="${esc(e.t)}"><span>${esc(e.t)}</span><small>${e.n===1?'مسؤول واحد':Y(e.n)+' مسؤولين'}${e.open?'':'، مقفلة'}</small></button>`).join('');psug.hidden=!L.length};
+  pur.addEventListener('input',pupd);
+  psug.addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(!b)return;pur.value=b.dataset.pt;psug.hidden=true;pupd();psug.hidden=true;if(!who)$('d-find').focus()});
+  pur.addEventListener('blur',()=>setTimeout(()=>{psug.hidden=true},180));
+  pupd();psug.hidden=true;
+  draw();if(!c&&!pre.purpose)$('d-pur').focus();else if(!c)$('d-find').focus();
 }
 
 /* ---------- invoices ---------- */
@@ -1415,11 +1466,19 @@ const REPS=[
     return{title:'ملخص الأعضاء',head:['العضو','الجوال','المبلغ الشهري','بداية الاشتراك','الحالة',...ys.map(y=>`مدفوع ${Y(y)}`),'مجموع ما دفع','المتأخر عليه'],rows,foot:['المجموع','','','','',...T.map(v=>r2(v)),r2(tt),r2(to)],money:[2,...ys.map((_,i)=>5+i),5+ys.length,6+ys.length]}}},
   {id:'exp',name:'المصروفات بالتفصيل',desc:'كل مصروف بتاريخه وبيانه ومجموعته.',per:'yearall',build({y,all}){
     const V=[...S.mov.values()].filter(v=>v.kind!=='in'&&(all||String(v.date||'').startsWith(y+'-'))).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let t=0;
-    const rows=V.map(v=>{t+=+v.amount||0;return[v.date||'',v.desc||'',v.group||'',v.group===OTHER?v.reason||'':'',r2(+v.amount||0)]});
-    return{title:all?'المصروفات بالتفصيل (كل السنوات)':`المصروفات بالتفصيل لسنة ${Y(y)}`,head:['التاريخ','البيان','المجموعة','السبب','المبلغ'],rows,foot:['المجموع','','','',r2(t)],money:[4]}}},
+    const rows=V.map(v=>{t+=+v.amount||0;return[v.date||'',v.desc||'',movEv(v),v.group||'',v.group===OTHER?v.reason||'':'',r2(+v.amount||0)]});
+    return{title:all?'المصروفات بالتفصيل (كل السنوات)':`المصروفات بالتفصيل لسنة ${Y(y)}`,head:['التاريخ','البيان','المناسبة','المجموعة','السبب','المبلغ'],rows,foot:['المجموع','','','','',r2(t)],money:[5]}}},
+  {id:'evt',name:'المناسبات',desc:'كل مناسبة: كم مسؤول فيها، ومبالغ عهدها، وكم صُرف عليها.',per:'none',build(){
+    const keys=new Map();for(const c of S.cus.values())if(c.purpose)keys.set(evK(c.purpose),1);for(const v of S.mov.values())if(v.kind==='out'&&movEv(v))keys.set(evK(movEv(v)),1);
+    const st=STAFF();let T=[0,0,0];
+    const rows=[...keys.keys()].map(k=>{const C=st?evCus(k):[],M=evMov(k),ded=r2(M.reduce((t,v)=>t+(+v.amount||0),0)),d=(C[0]?.date)||(M[0]?.date)||'';
+      if(st){const tot=r2(C.reduce((t,c)=>t+cTot(c),0)),ap=r2(C.reduce((t,c)=>t+cSum(c.id,'approved'),0));T[0]+=tot;T[1]+=ap;T[2]+=ded;return[d,evTitle(k),C.length,tot,ap,ded]}
+      T[2]+=ded;return[d,evTitle(k),M.length,ded]}).sort((a,b)=>String(b[0]).localeCompare(String(a[0])));
+    return st?{title:'المناسبات',head:['التاريخ','المناسبة','المسؤولون','مبالغ العهد','المعتمد','انخصم من الصندوق'],rows,foot:['المجموع','','',r2(T[0]),r2(T[1]),r2(T[2])],money:[3,4,5],empty:'ما فيه مناسبات.'}
+      :{title:'المناسبات',head:['التاريخ','المناسبة','عدد المصروفات','المبلغ'],rows,foot:['المجموع','','',r2(T[2])],money:[3],empty:'ما فيه مناسبات.'}}},
   {id:'expg',name:'المصروفات حسب المجموعة',desc:'مجموع المصروفات لكل مجموعة في كل سنة.',per:'none',build(){
     const[mn,mx]=yearRange(),ys=[];for(let y=mn;y<=mx;y++)ys.push(y);const gs=[...GROUPS,OTHER,''],M={};
-    for(const v of S.mov.values())if(v.kind!=='in'){const g=gs.includes(v.group||'')?v.group||'':OTHER,i=ys.indexOf(+String(v.date||'').slice(0,4));if(i<0)continue;(M[g]=M[g]||ys.map(()=>0))[i]+=+v.amount||0}
+    for(const v of S.mov.values())if(v.kind!=='in'){const e=movEv(v),g=e?'مناسبة: '+e:gs.includes(v.group||'')?v.group||'':OTHER,i=ys.indexOf(+String(v.date||'').slice(0,4));if(i<0)continue;if(e&&!gs.includes(g))gs.splice(gs.length-1,0,g);(M[g]=M[g]||ys.map(()=>0))[i]+=+v.amount||0}
     const T=ys.map(()=>0);const rows=gs.filter(g=>M[g]).map(g=>{M[g].forEach((v,i)=>T[i]+=v);return[g||'بدون مجموعة',...M[g].map(v=>v?r2(v):''),r2(M[g].reduce((a,b)=>a+b,0))]});
     return{title:'المصروفات حسب المجموعة',head:['المجموعة',...ys.map(Y),'المجموع'],rows,foot:['المجموع',...T.map(r2),r2(T.reduce((a,b)=>a+b,0))],money:ys.map((_,i)=>i+1).concat(ys.length+1)}}},
   {id:'inc',name:'الإيرادات بالتفصيل',desc:'كل اشتراك وكل إيراد آخر بتاريخه.',per:'yearall',build({y,all}){
@@ -1431,11 +1490,11 @@ const REPS=[
     if(all){let i=0,o=0;for(const e of E){i+=e.i;o+=e.o}return{title:'كشف حساب الصندوق كامل',head,rows:E.map(row),foot:['','المجموع',r2(i),r2(o),r2(i-o)],money:[2,3,4]}}
     const s=String(y),before=E.filter(e=>e.d<s),inY=E.filter(e=>e.d.startsWith(s+'-')),carry=before.length?r2(before[before.length-1].b):0;let i=0,o=0;for(const e of inY){i+=e.i;o+=e.o}
     return{title:`كشف حساب الصندوق لسنة ${Y(y)}`,head,rows:[['',`رصيد منقول من ${Y(y-1)}`,'','',carry],...inY.map(row)],foot:['','المجموع',r2(i),r2(o),r2(carry+i-o)],money:[2,3,4]}}},
-  {id:'cus',name:'العهد',desc:'كل عهدة: لمن، وكم، والغرض، وكم انعتمد من مصروفاتها، وكم باقي أو رجع.',per:'yearall',build({y,all}){
+  {id:'cus',name:'العهد',desc:'كل عهدة: لمن، وكم، والمناسبة، وكم انعتمد من مصروفاتها، وكم باقي أو رجع.',per:'yearall',build({y,all}){
     const L=[...S.cus.values()].filter(c=>all||String(c.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0,ts=0,tp=0;
     let tx=0;const rows=L.map(c=>{const ap=cSum(c.id,'approved'),pe=cSum(c.id,'pending'),cl=c.status==='closed',T=cTot(c),ad=cAddSum(c.id,'received');ta+=T;tx+=ad;ts+=ap;tp+=pe;
       return[c.date||'',c.name||'',c.phone||'',c.purpose||'',T,ad?ad:'',r2(ap),pe?r2(pe):'',r2(cl?+c.returned||0:T-ap),ST[c.status]||'مفتوحة',c.closed||'']});
-    return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','الغرض','المبلغ','منها إضافات','المعتمد','بانتظار الاعتماد','الباقي أو المُعاد','الحالة','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),tx?r2(tx):'',r2(ts),tp?r2(tp):'','','',''],money:[4,5,6,7,8],empty:'ما فيه عهد.'}}},
+    return{title:all?'العهد (كل السنوات)':`العهد لسنة ${Y(y)}`,head:['تاريخ الاستلام','الشخص','الجوال','المناسبة','المبلغ','منها إضافات','المعتمد','بانتظار الاعتماد','الباقي أو المُعاد','الحالة','تاريخ التسوية'],rows,foot:['المجموع','','','',r2(ta),tx?r2(tx):'',r2(ts),tp?r2(tp):'','','',''],money:[4,5,6,7,8],empty:'ما فيه عهد.'}}},
   {id:'cusi',name:'مصروفات العهد',desc:'كل مصروف سجّله أصحاب العهد، وحالته: معتمد أو بانتظار الاعتماد أو مرفوض.',per:'yearall',build({y,all}){
     const L=[...S.items.values()].filter(i=>all||String(i.date||'').startsWith(y+'-')).sort((a,b)=>String(a.date).localeCompare(String(b.date)));let ta=0;
     const rows=L.map(i=>{const c=S.cus.get(i.custody);if(i.status==='approved')ta+=+i.amount||0;return[i.date||'',c?.name||'',c?.purpose||'',i.desc||'',r2(+i.amount||0),i.status==='approved'?'معتمد':i.status==='rejected'?'مرفوض':'بانتظار الاعتماد',i.status==='approved'?grpL(i):'',i.file?'مرفقة':'',i.note||'']});
@@ -1449,7 +1508,7 @@ const REPS=[
       if(ym<=LAST){td+=due;if(pd<due)to+=due-pd}tp+=pd;rows.push([ymL(ym),due?r2(due):'',pd?r2(pd):'',st,p?.note||''])}
     return{title:`كشف حساب ${m.name}`,head:['الشهر','المطلوب','المدفوع','الحالة','ملاحظة'],rows,foot:['المجموع حتى '+ymL(LAST),r2(td),r2(tp),to?`متأخر ${N(to)} ريال`:'ما عليه متأخرات',''],money:[1,2]}}}
 ];
-const MEMREP=['sum','month','pay','late','stmt','exp','expg'];
+const MEMREP=['sum','month','pay','late','stmt','exp','expg','evt'];
 const MNAME={pay:'دفعاتي',late:'متأخراتي',stmt:'كشف حسابي'};
 const MDESC={sum:'أرقام الصندوق كله في كل سنة: رصيد أول السنة، والاشتراكات، والمصروفات، ورصيد آخر السنة.',month:'دخل الصندوق ومصروفه في كل شهر من السنة، والرصيد في آخر كل شهر.',pay:'دفعاتك في كل شهر من السنة، مع المتأخر عليك.',late:'الأشهر اللي ما دفعتها أو دفعت جزء منها، حتى نهاية الشهر الماضي.',stmt:'كل أشهر اشتراكك: المطلوب والمدفوع وحالة كل شهر.'};
 const isM=()=>S.role==='member';
@@ -1476,7 +1535,7 @@ const sheetOf=(R0,rep)=>({name:rname(R0),title:(S.set.name?S.set.name+' — ':''
 function exportRep(id,o){const R0=repById(id),rep=buildRep(R0,o);return xlsx(rep.title,[sheetOf(R0,rep)])}
 $('rep-xl').addEventListener('click',()=>exportRep(S.rep));
 $('rep-all').addEventListener('click',()=>{const y=S.year,m=isM();
-  xlsx(m?`تقارير ${S.me?.name||''} ${Y(y)}`:`تقارير الصندوق ${Y(y)}`,(m?MEMREP:['sum','month','pay','late','members','exp','expg','inc','led']).map(id=>{const R0=repById(id);return sheetOf(R0,R0.build({y,all:false,mid:m?S.me?.id:''}))}))});
+  xlsx(m?`تقارير ${S.me?.name||''} ${Y(y)}`:`تقارير الصندوق ${Y(y)}`,(m?MEMREP:['sum','month','pay','late','members','exp','expg','evt','inc','led']).map(id=>{const R0=repById(id);return sheetOf(R0,R0.build({y,all:false,mid:m?S.me?.id:''}))}))});
 $('dl-led-y').addEventListener('click',()=>exportRep('led',{y:S.year,all:false}));
 $('dl-led-all').addEventListener('click',()=>exportRep('led',{all:true}));
 

@@ -106,6 +106,11 @@ body.cusmode #figs,body.cusmode #nav,body.cusmode #abar,body.cusmode #login,body
 .tag.rt-dev{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:700}.tag.rt-manager{background:var(--soft);border-color:var(--acc);color:var(--accT);font-weight:700}
 .rolepick{display:grid;gap:8px;margin-top:14px}.rolepick button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 14px;min-height:0}.rolepick button span{font-weight:400;font-size:13px;color:var(--mute)}.rolepick button[aria-checked=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);background:var(--soft)}.rolepick button:disabled{opacity:.5}
 .perm-box{margin-top:14px}.perm-box summary{cursor:pointer;font-weight:700;font-size:17px}
+button svg{width:18px;height:18px;flex:none;vertical-align:-3px}.acts .pri svg{margin-inline-end:6px}
+.pick{position:relative}.sug{margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px #0007;max-height:270px;overflow:auto;padding:4px}
+.sug button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:8px;min-height:44px;padding:6px 12px;background:transparent;text-align:start;font-weight:600}
+.sug button[aria-selected=true],.sug button:hover{background:var(--soft)}.sug small{color:var(--mute);font-weight:400;font-size:13px}.sug .out{color:var(--accT);border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+.chosen{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--acc);background:var(--soft);border-radius:12px;padding:10px 14px;margin-top:6px}.chosen small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:2px}.chosen button{min-height:38px;padding:4px 14px;font-size:14px}
 .pincell{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pincell .wa{min-height:34px;padding:2px 10px;font-size:13px}.wa:disabled{opacity:.4;cursor:not-allowed}
 .pin{letter-spacing:.5em;font-size:20px;text-align:center}.pinv{font-size:18px;letter-spacing:.2em}.pinrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}.pinrow button{min-height:38px;padding:4px 12px;font-size:14px}
 .ask{border:1.5px solid var(--acc);background:var(--soft);border-radius:14px;padding:14px 16px;margin-top:16px}.ask .acts{margin-top:12px}.ask.done{border-style:dashed}.cfig small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
@@ -983,11 +988,9 @@ const grpL=i=>i.group===OTHER?(i.reason?'أخرى: '+i.reason:'أخرى'):(i.gro
 function cusMsg(c){
   const link=cusLink(c);
   return['السلام عليكم ورحمة الله وبركاته',`الأخ الكريم ${c.name}، حفظه الله`,'',
-    `نفيدكم باستلامكم عهدة مالية من ${S.set.name||'الصندوق'}، وتفاصيلها:`,
-    `▪️ المبلغ: ${R(cTot(c))}`,...(c.purpose?[`▪️ الغرض: ${c.purpose}`]:[]),`▪️ تاريخ الاستلام: ${dL(c.date||TODAY)}`,'',
-    ...(link?['نرجو تسجيل مصروفات العهدة أول بأول من هذا الرابط:',link,'']:[]),
-    'ونرجو الاحتفاظ بالفواتير، وإعادة المبلغ المتبقي بعد الانتهاء.','',
-    'شاكرين لكم تعاونكم وأمانتكم 🌹',waSig()].join('\n');
+    `أسندنا إليكم عهدة بمبلغ ${R(cTot(c))}${c.purpose?` لـ«${c.purpose}»`:''}.`,'',
+    ...(link?['وعند انتهاء الصرف، نرجو منكم كرمًا تعبئة مصروفات هذه العهدة من الرابط التالي، حتى يتم تدوينها في مصروفات الصندوق:',link,'']:[]),
+    'شاكرين لكم تعاونكم 🌹',waSig()].join('\n');
 }
 const cusOld=()=>(S.apiV||0)<5;
 function renderPend(){
@@ -1191,36 +1194,64 @@ function settleDlg(cid,back){
     if(!await write(async()=>{await api({op:'write',ops});for(const x of M)S.mov.set(x.mv.id,x.mv);for(const i of its)S.items.set(i.id,i);S.cus.set(cid,cu);later()}))return false;
     toast(`تمت تسوية عهدة ${c.name}${ap?`، وانخصمت مصروفاتها (${R(ap)}) من رصيد الصندوق`:''}`);back();return false});
 }
+const arN=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 function cusDlg(c){
-  let who=c?(c.member&&S.mem.has(c.member)?c.member:OM):'';
-  const memOpts=()=>{$('d-who').innerHTML=memChips(who);$('d-oth-box').hidden=who!==OM};
+  let who=c?(c.member&&S.mem.has(c.member)?c.member:OM):'',sel=-1,opts=[];
+  const oName=c&&who===OM?c.name:'';
   openDlg(`<h3>${c?'تعديل العهدة':'عهدة جديدة'}</h3>
-  <label id="d-who-l">لمن العهدة؟ <span class="opt req">مطلوب</span></label><div class="chips" id="d-who" role="group" aria-labelledby="d-who-l"></div>
-  <div id="d-oth-box" hidden><label for="d-oname">الاسم</label><input id="d-oname" maxlength="80" value="${esc(c&&(!c.member||!S.mem.has(c.member))?c.name:'')}" placeholder="اسم الشخص"></div>
-  ${phField(c?.phone||'','لرسالة الواتساب')}
-  <label for="d-amt">${c&&cAdds(c.id).length?'المبلغ الأساسي <span class="opt">بدون الإضافات</span>':'المبلغ'}</label>${amtChips('d-q',[[1000],[2000],[3000],[5000],[10000]],c?.amount??'')}
-  <input id="d-amt" inputmode="decimal" value="${esc(c?.amount??'')}" placeholder="أو اكتب مبلغًا آخر" style="margin-top:8px">
-  <label for="d-pur">الغرض <span class="opt">اختياري</span></label><input id="d-pur" maxlength="120" value="${esc(c?.purpose||'')}" placeholder="مثل: تجهيزات اجتماع الملتقى">
-  <label for="d-date">تاريخ الاستلام</label><input id="d-date" type="date" value="${esc(c?.date||TODAY)}">
-  <div class="acts"><button class="pri" data-a="save">${c?'حفظ':'تسجيل العهدة'}</button>${c?'<button class="danger" data-a="del">حذف العهدة</button><button data-a="back">رجوع</button>':'<button data-a="close">إلغاء</button>'}</div>`,async a=>{
+  <label for="d-pur">موضوع العهدة <span class="opt req">مطلوب</span></label><input id="d-pur" maxlength="120" value="${esc(c?.purpose||'')}" placeholder="مثل: ضيافة مناسبة زواج فلان بن فلان">
+  <label for="d-find">المسؤول عن العهدة <span class="opt req">مطلوب</span></label>
+  <div class="pick" id="d-pick"><input id="d-find" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="d-sug" placeholder="اكتب اسمه، ويطلع لك من الأعضاء"><div class="sug" id="d-sug" role="listbox" hidden></div></div>
+  <div class="chosen" id="d-chosen" hidden></div>
+  <div id="d-oth-box" hidden><label for="d-oname">اسمه <span class="opt">من خارج الصندوق</span></label><input id="d-oname" maxlength="80" value="${esc(oName)}" placeholder="الاسم الثلاثي"></div>
+  <div id="d-ph-box" hidden>${phField(c?.phone||'','لإرسال العهدة له بالواتساب')}</div>
+  <label for="d-amt">${c&&cAdds(c.id).length?'المبلغ الأساسي <span class="opt">بدون الإضافات</span>':'المبلغ'} <span class="opt req">مطلوب</span></label><input id="d-amt" inputmode="decimal" value="${esc(c?.amount??'')}" placeholder="مثل: 2000">
+  ${c?`<label for="d-date">تاريخ الاستلام</label><input id="d-date" type="date" value="${esc(c.date||TODAY)}">`:''}
+  <div class="acts"><button class="pri" data-a="save">${c?'حفظ':`${WAI}إرسال العهدة`}</button>${c?'<button class="danger" data-a="del">حذف العهدة</button><button data-a="back">رجوع</button>':'<button data-a="close">إلغاء</button>'}</div>`,async a=>{
     if(a==='back'){cusView(c.id);return false}
     if(a==='del'){if(!confirm(`بتنحذف عهدة ${c.name} نهائيًا مع كل مصروفاتها وفواتيرها${c.status==='closed'?'، وترجع مصروفاتها اللي انخصمت للصندوق':''}. متأكد؟`))return false;
       if(await cusDrop(c)){toast(`حُذفت عهدة ${c.name} بالكامل`);return true}return false}
     if(a!=='save')return;
-    if(!who){toast('اختر الشخص اللي استلم العهدة');return false}
-    const name=who===OM?$('d-oname').value.trim():S.mem.get(who)?.name;if(!name){toast('اكتب اسم الشخص');return false}
-    const v=num($('d-amt').value);if(!(v>0)){toast('اختر المبلغ أو اكتبه');return false}
-    const pv=$('d-ph').value;if(phBad(pv)){toast('رقم الجوال غير صحيح، اكتبه مثل 05xxxxxxxx');return false}
-    const id=c?.id||uid('c'),doc={...(c?strip(c):{status:'open',spent:null,returned:null,closed:'',move:'',created:Date.now(),by:S.me?.id||''}),member:who===OM?null:who,name,phone:ph(pv),amount:v,purpose:$('d-pur').value.trim(),date:$('d-date').value||TODAY};
+    const pur=$('d-pur').value.trim();if(!pur){toast('اكتب موضوع العهدة');$('d-pur').focus();return false}
+    if(!who){toast('اختر المسؤول عن العهدة');$('d-find').focus();return false}
+    const name=who===OM?$('d-oname').value.trim():S.mem.get(who)?.name;if(!name){toast('اكتب اسم الشخص');$('d-oname').focus();return false}
+    const m=who===OM?null:S.mem.get(who),pv=$('d-ph-box').hidden?(m?.phone||''):$('d-ph').value;
+    if(!String(pv).trim()){toast(`اكتب رقم جوال ${name} عشان توصله العهدة`);$('d-ph').focus();return false}
+    if(phBad(pv)){toast('رقم الجوال غير صحيح، اكتبه مثل 05xxxxxxxx');$('d-ph').focus();return false}
+    const v=num($('d-amt').value);if(!(v>0)){toast('اكتب المبلغ');$('d-amt').focus();return false}
+    const id=c?.id||uid('c'),doc={...(c?strip(c):{status:'open',spent:null,returned:null,closed:'',move:'',created:Date.now(),by:S.me?.id||''}),member:who===OM?null:who,name,phone:ph(pv),amount:v,purpose:pur,date:c?($('d-date').value||c.date||TODAY):TODAY};
     if(!doc.key)doc.key=newKey();
-    if(!await write(()=>db.doc('custody/'+id).set(doc)))return false;
+    let w=null;if(!c){try{w=window.open('about:blank','_blank');if(w)w.opener=null}catch{}}
+    if(!await write(()=>db.doc('custody/'+id).set(doc))){try{w?.close()}catch{}return false}
     if(c){toast('حُفظت العهدة');cusView(id);return false}
-    waDlg('تم تسجيل العهدة ✅',`عهدة ${esc(name)} بمبلغ ${R(v)}. أرسل له هذي الرسالة، وفيها رابط يسجّل منه مصروفاته:`,{...doc,id},cusMsg({...doc,id}));return false;
+    const full={...doc,id},msg=cusMsg(full);
+    if(w&&!w.closed){try{w.location.href=waLink(full.phone,msg);toast(`انسجلت العهدة، وانفتح الواتساب برسالتها لـ${name}`);return true}catch{}}
+    waDlg('تم تسجيل العهدة ✅',`عهدة ${esc(name)} بمبلغ ${R(v)}. اضغط الزر يفتح لك الواتساب برسالة العهدة ورابطها:`,full,msg);return false;
   });
-  memOpts();
-  $('d-who').onclick=e=>{const b=e.target.closest('[data-mm]');if(!b)return;const prev=who&&who!==OM?S.mem.get(who)?.phone||'':'';who=who===b.dataset.mm?'':b.dataset.mm;memOpts();
-    const f=$('d-ph');if(who&&who!==OM){const m=S.mem.get(who);if(m?.phone&&(!f.value||f.value===prev))f.value=m.phone;else if(f.value===prev)f.value=''}if(who===OM)$('d-oname').focus()};
-  bindAmt('d-q','d-amt');
+  const find=$('d-find'),sug=$('d-sug');
+  const draw=()=>{
+    const m=who&&who!==OM?S.mem.get(who):null;
+    $('d-pick').hidden=!!who;$('d-chosen').hidden=!who;$('d-oth-box').hidden=who!==OM;
+    $('d-chosen').innerHTML=who?`<div><b>${esc(who===OM?($('d-oname').value.trim()||'شخص من خارج الصندوق'):m?.name||'')}</b><small>${who===OM?'من خارج الصندوق':m?.phone?`عضو في الصندوق · <span dir="ltr">${esc(m.phone)}</span>`:'عضو في الصندوق · ما له رقم جوال مسجّل'}</small></div><button type="button" id="d-chg">تغيير</button>`:'';
+    const needPh=who===OM||(m&&(!m.phone||(c&&c.phone&&c.phone!==m.phone)));$('d-ph-box').hidden=!needPh;
+    if(needPh&&m&&!$('d-ph').value)$('d-ph').value=m.phone||'';
+  };
+  const close=()=>{sug.hidden=true;find.setAttribute('aria-expanded','false');sel=-1};
+  const list=()=>{const q=arN(find.value);if(!q){opts=[];close();return}
+    const L=mems().filter(m=>arN(m.name).includes(q)).slice(0,8);opts=[...L.map(m=>m.id),OM];sel=L.length?0:-1;
+    sug.innerHTML=L.map((m,i)=>`<button type="button" role="option" data-pk="${esc(m.id)}" aria-selected="${i===sel}"><span>${esc(m.name)}</span><small>${m.end&&m.end<CUR?'اشتراكه متوقف':m.phone?`<span dir="ltr">${esc(m.phone)}</span>`:'بدون جوال'}</small></button>`).join('')+
+      `${L.length?'':'<p class="mute small" style="margin:6px 10px">ما فيه عضو بهذا الاسم.</p>'}<button type="button" role="option" class="out" data-pk="${OM}" aria-selected="${!L.length&&sel===-1?'false':'false'}">+ شخص من خارج الصندوق: «${esc(find.value.trim())}»</button>`;
+    sug.hidden=false;find.setAttribute('aria-expanded','true')};
+  const pick=k=>{who=k;if(k===OM&&!$('d-oname').value.trim())$('d-oname').value=find.value.trim();close();draw();if(k===OM)$('d-ph').focus();else if(!$('d-ph-box').hidden)$('d-ph').focus();else $('d-amt').focus()};
+  find.addEventListener('input',list);
+  find.addEventListener('keydown',e=>{if(sug.hidden)return;const bs=[...sug.querySelectorAll('[data-pk]')];
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.setAttribute('aria-selected',String(i===sel)));bs[sel]?.scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();const b=bs[sel>=0?sel:bs.length-1];if(b)pick(b.dataset.pk)}
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
+  sug.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)pick(b.dataset.pk)});
+  $('d-chosen').addEventListener('click',e=>{if(e.target.closest('#d-chg')){who='';$('d-ph').value='';draw();find.value='';find.focus()}});
+  $('d-oname').addEventListener('input',()=>{const b=$('d-chosen').querySelector('b');if(b)b.textContent=$('d-oname').value.trim()||'شخص من خارج الصندوق'});
+  draw();if(!c)$('d-pur').focus();
 }
 
 /* ---------- invoices ---------- */
